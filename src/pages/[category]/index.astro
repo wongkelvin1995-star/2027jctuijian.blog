@@ -1,0 +1,154 @@
+---
+import SelfNote from '../../components/SelfNote.astro';
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import Tables from '../../components/Tables.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import LatencyFigure from '../../components/LatencyFigure.astro';
+import { CATEGORIES, SITE, type CategoryDef } from '../../data/site';
+import { BRANDS, BRANDS_BY_ORDER, BRAND_COUNT, LATENCY_IMAGES, entryPlan, clashOK, yen } from '../../data/brands';
+import { getPosts, type Post } from '../../lib/content';
+import { itemList } from '../../lib/schema';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return CATEGORIES.map((c) => ({ params: { category: c.slug }, props: { cat: c, posts: posts.filter((p) => p.data.category === c.slug) } }));
+}
+const { cat, posts } = Astro.props as { cat: CategoryDef; posts: Post[] };
+const path = `/${cat.slug}/`;
+const s = cat.slug;
+const commercial = ['ranking', 'value', 'cheap', 'best', 'pricing', 'comparison', 'stable', 'speedtest'].includes(s);
+const bandwidthTests = BRANDS.flatMap((b) => b.tests.filter((t) => t.kind === '带宽测速').map((t) => ({ b, t })));
+const unlockTests = BRANDS.flatMap((b) => b.tests.filter((t) => t.kind !== '带宽测速').map((t) => ({ b, t })));
+const schema = s === 'ranking'
+  ? [itemList('2027机场编辑推荐顺序（站长提供，非测试排名）', BRANDS_BY_ORDER.map((b) => ({ name: b.name, url: `/brands/${b.slug}/` })))]
+  : [];
+const periodicAll = BRANDS_BY_ORDER.flatMap((b) => b.plans.map((p) => ({ b, p })));
+---
+<Base title={`${cat.seoTitle} - ${SITE.name}`} description={cat.description} path={path} crumbs={[{ name: cat.name, href: path }]} schema={schema}>
+  <h1>{cat.h1}</h1>
+  {commercial && <Disclosure mode="full" />}
+  {cat.intro.map((t) => <p>{t}</p>)}
+
+  {s === 'ranking' && <>
+    <h2>编辑推荐顺序（站长提供）</h2>
+    <p>以下顺序由站长提供，属于商业推荐顺序，<strong>不是测试排名</strong>。灵动云排在第一位，这一位置不代表任何测试结论。</p>
+    <Tables kind="overview" />
+    <h2>评估权重与评分状态</h2>
+    <p>本站计划使用的综合评估权重为：网络稳定性 25、节点及线路质量 20、套餐性价比 20、客户端兼容性 10、服务可靠性 10、客服与售后 10、信息透明度 5（满分 100）。只有当某一维度具备可验证的证据时才会计算该维度得分；缺少关键测试的品牌显示“暂无测试评分”。上方表格中的分数是按资料库字段计算的“资料综合分”，不含稳定性与速度。详细说明见 <a href="/methodology/">评估方法</a>。</p>
+    <div class="tw"><table><thead><tr><th>维度</th><th class="r">权重</th><th>需要的证据</th><th>当前状态</th></tr></thead><tbody>
+      <tr><td>网络稳定性</td><td class="r">25</td><td>同一环境、多日多时段的连接与超时记录</td><td>已收录 {LATENCY_IMAGES.length} 家延迟截图：{LATENCY_IMAGES.map(({ brand, img }) => `${brand.name} ${img.ok}/${img.nodes} 节点有读数（${img.window}）`).join('；')}。均为单次截图、时段不同，尚无多日记录，暂不计分</td></tr>
+      <tr><td>节点及线路质量</td><td class="r">20</td><td>延迟、带宽、丢包测试；线路资料</td><td>延迟截图平均 {Math.min(...LATENCY_IMAGES.map((x) => x.img.avg))}–{Math.max(...LATENCY_IMAGES.map((x) => x.img.avg))} ms；另有 {BRANDS.filter((b) => b.tests.some((t) => t.kind === '带宽测速')).length} 家带宽测速、{BRANDS.filter((b) => b.tests.some((t) => t.kind !== '带宽测速')).length} 家流媒体/连通性检测记录（品牌方/站长提供）。测试条件不统一，暂不计分</td></tr>
+      <tr><td>套餐性价比</td><td class="r">20</td><td>价格、流量、周期与限制条件</td><td>已计入资料综合分（套餐性价比 30 分 + 流量与周期 15 分）</td></tr>
+      <tr><td>客户端兼容性</td><td class="r">10</td><td>在各系统实际导入与使用的记录</td><td>已按资料计入资料综合分（15 分）：{BRANDS.filter(clashOK).length} 家写明支持 Clash；实际导入记录待补</td></tr>
+      <tr><td>服务可靠性</td><td class="r">10</td><td>运营时长、维护公告与可用性记录</td><td>{BRANDS.filter((b) => !/暂无|未/.test(b.founded)).length} 家登记了成立时间；维护公告与可用性记录待补，暂不计分</td></tr>
+      <tr><td>客服与售后</td><td class="r">10</td><td>客服响应记录、退款条款原文</td><td>已按资料计入资料综合分（售后与条款 15 分）；客服响应记录待补</td></tr>
+      <tr><td>信息透明度</td><td class="r">5</td><td>官网公开信息的完整度</td><td>已计入资料综合分（资料透明度 10 分，按资料完整度折算）</td></tr>
+    </tbody></table></div>
+    <h2>按单项资料排序</h2>
+    <p>下面这张表按“入门档每 GB 单价”从低到高排列，只反映价格这一项资料，不代表综合优劣。</p>
+    <Tables kind="perGB" />
+    <h2>专题榜单入口</h2>
+    <ul>
+      <li><a href="/stable/">网络稳定性观察</a>：6 组不同时段延迟截图的统计</li>
+      <li><a href="/value/">性价比资料榜</a>：每 GB 单价与年付折合月价</li>
+      <li><a href="/nodes/">节点地区对比</a>：各品牌节点数量与分布</li>
+      <li><a href="/clients/">客户端兼容性对比</a>：支持系统与订阅获取方式</li>
+      <li><a href="/research/">品牌信息透明度观察</a>：资料完整度与缺失项</li>
+      <li><a href="/risk/">长期服务观察</a>：退款、售后与政策变化记录</li>
+    </ul>
+  </>}
+
+  {s === 'stable' && <>
+    <h2>6 组延迟截图汇总</h2>
+    <p>下表把 6 张截图的核心数字放在一起，<strong>只为方便查阅，不构成横向比较</strong>：它们的时段、日期、测试环境都不同。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>时段（北京时间）</th><th>日期</th><th class="r">节点</th><th class="r">有读数</th><th>超时节点</th><th class="r">平均</th></tr></thead><tbody>
+      {LATENCY_IMAGES.sort((a, b) => a.img.window.localeCompare(b.img.window)).map(({ brand, img }) => (
+        <tr><td><a href={`/brands/${brand.slug}/`}>{brand.name}</a>{brand.selfOwned && <SelfNote />}</td><td>{img.window}</td><td>{img.date}</td><td class="r">{img.nodes}</td><td class="r">{img.ok}</td><td>{img.timeoutNodes.join('、') || '无'}</td><td class="r">{img.avg} ms</td></tr>
+      ))}
+    </tbody></table></div>
+    <h2>为什么这些数据不能证明“稳定”</h2>
+    <ul>
+      <li>每个品牌只有一个时段的一次截图，没有连续多日记录。</li>
+      <li>测试地点只写“中国”，没有省市、运营商与设备信息，DIRECT 读数也各不相同（6 / 7 / 13 ms），说明本地环境不一致。</li>
+      <li>飞猫云、梯子云的截图只覆盖部分节点，不是完整节点列表。</li>
+      <li>延迟有读数只说明“当时连得上”，不说明带宽、丢包与高峰拥堵情况。</li>
+    </ul>
+    <p>本站计划在 2027 年按统一格式开始留存测试记录，届时稳定性维度才可能进入评估。</p>
+  </>}
+
+  {(s === 'value') && <><h2>每 GB 单价与年付折合月价</h2><Tables kind="perGB" />
+    <h2>低单价之外还要核对什么</h2>
+    <ul><li>线路类型：梯子云入门档为基础中转，与其他品牌的“专线”入门档不宜直接比价。</li><li>退款：微风网络不支持退款，低单价对应的是更高的预付风险。</li><li>设备：隐形人的不限时流量包限 1–3 台设备。</li><li>优惠码：多数优惠码限新用户或不适用于年付小包，续费按原价计算。</li></ul></>}
+
+  {s === 'cheap' && <><h2>最低常规月付（由低到高）</h2><Tables kind="cheap" />
+    <p>说明：限时或首月特价（例如唯兔云 ¥14.9 的“节假日限时”套餐、边缘节点 ¥15 体验小包）不计入上表；学生价只适用于符合条件的读者。实付金额以官网结算页为准。</p></>}
+
+  {s === 'best' && <>
+    <h2>把“好用”拆成五个问题</h2>
+    <h3>1. 每月用多少流量？</h3>
+    <p>每月 100 GB 以内：可以看各品牌的入门档或年付小包（如飞猫云学生版 50 GB/月、¥84/年）。每月 300–800 GB：看中档套餐。每月 1 TB 以上：资料库中浪网商业档 2000 GB、飞V 商业方案 1800 GB、跨界云无界 1800 GB 是月流量最高的几档。完整数据见 <a href="/pricing/">套餐价格总表</a>。</p>
+    <h3>2. 用几台设备？</h3>
+    <p>多数品牌的周期套餐登记为不限设备，但也有例外：环球云部分套餐限制设备数，隐形人的不限时流量包分别限 1 / 2 / 3 台，微风网络、飞V 写明所有设备共享同一份流量。具体以各品牌档案为准。</p>
+    <h3>3. 习惯官方客户端还是第三方客户端？</h3>
+    <p>资料库中的品牌普遍以官方客户端为主，第三方客户端需要联系客服获取订阅链接。需要 Linux 的读者可看隐形人、闪跃；需要路由器的可看全球云。详见 <a href="/clients/">客户端兼容性对比</a>。</p>
+    <h3>4. 主要在什么时段使用？</h3>
+    <p>现有 6 张延迟截图分别覆盖凌晨、早间、午间、下午、傍晚、晚间，但都是单次记录，只能作为参考线索。见 <a href="/stable/">稳定性观察</a>。</p>
+    <h3>5. 能接受什么样的售后条件？</h3>
+    <p>退款政策差异很大：从“不支持退款”到“支持不满意退款，以条款为准”都有。见 <a href="/risk/">风险观察</a>。</p>
+    <h2>场景对照表</h2>
+    <div class="tw"><table><thead><tr><th>需求</th><th>可优先核对的品牌资料</th><th>依据</th></tr></thead><tbody>
+      <tr><td>极低预算、轻度使用</td><td><a href="/brands/flycat/">飞猫云</a>、<a href="/brands/onlyrabbit/">唯兔云</a>、<a href="/brands/wuyou/">无忧连接</a></td><td>¥79.9–¥84/年小包（品牌方提供）</td></tr>
+      <tr><td>大流量</td><td><a href="/brands/wavenet/">浪网</a>、<a href="/brands/flyv/">飞V</a>、<a href="/brands/kuajie/">跨界云</a></td><td>最高档 1800–2000 GB/月</td></tr>
+      <tr><td>多协议</td><td><a href="/brands/wuyou/">无忧连接</a>、<a href="/brands/kuajie/">跨界云</a></td><td>登记三种协议</td></tr>
+      <tr><td>需要欧洲节点</td><td><a href="/brands/onlyrabbit/">唯兔云</a></td><td>登记英、德、法各 1 个</td></tr>
+      <tr><td>需要长周期折扣</td><td><a href="/brands/quanqiuyun/">全球云</a>、<a href="/brands/laddercloud/">梯子云</a>、<a href="/brands/lingdongyun/">灵动云</a></td><td>两年、三年付折扣</td></tr>
+    </tbody></table></div>
+    <p class="muted">此表只按资料筛选，不表示推荐程度；顺序不代表优劣。</p>
+  </>}
+
+  {s === 'pricing' && <>
+    <h2>入门套餐一览</h2><Tables kind="price-entry" />
+    <h2>全部周期套餐价格</h2>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>套餐</th><th class="r">流量/月</th><th class="r">月付</th><th class="r">季付</th><th class="r">半年付</th><th class="r">年付</th><th class="r">年付折合月价</th></tr></thead><tbody>
+      {periodicAll.map(({ b, p }) => <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a></td><td>{p.name}{p.note && <small>（{p.note}）</small>}</td><td class="r">{p.gb} GB</td><td class="r">{yen(p.m)}</td><td class="r">{yen(p.q)}</td><td class="r">{yen(p.h)}</td><td class="r">{yen(p.y)}</td><td class="r">{p.y ? '¥' + (p.y / 12).toFixed(2) : '—'}</td></tr>)}
+    </tbody></table></div>
+    <h2>年付小包与不限时流量包</h2>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>类型</th><th>名称</th><th>内容</th><th class="r">价格</th></tr></thead><tbody>
+      {BRANDS_BY_ORDER.flatMap((b) => b.packs.map((k) => <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a></td><td>{k.kind}</td><td>{k.name}</td><td>{k.detail}</td><td class="r">{k.price}</td></tr>))}
+    </tbody></table></div>
+    <p>理解价格前建议先读 <a href="/pricing/traffic-multiplier/">流量倍率与实际消耗</a> 和 <a href="/wiki/traffic-plans/">套餐与流量知识</a>。</p>
+  </>}
+
+  {s === 'speedtest' && <>
+    <h2>节点延迟截图（6 组）</h2>
+    <p>以下截图由站长提供，测试地点仅注明“中国”。每组都附有可确认的数值与局限说明。</p>
+    {LATENCY_IMAGES.map(({ brand }) => <LatencyFigure brand={brand} />)}
+    <h2>带宽测速记录</h2>
+    <p>品牌方使用 MiaoKo 在“珠海联通 9 Gbps 测试线路”上测得的速度反映节点带宽上限，不代表家庭宽带的日常速度；1 MB/s ≈ 8 Mbps。站长使用 IPCheck.ing 的记录为单节点、单时点结果。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>时间</th><th>提供方</th><th>工具</th><th>主要读数</th></tr></thead><tbody>
+      {bandwidthTests.map(({ b, t }) => <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a></td><td>{t.datetime}</td><td>{t.provider}</td><td>{t.tool}</td><td>{t.lines.slice(0, 3).join('；')}</td></tr>)}
+    </tbody></table></div>
+    <h2>流媒体与连通性检测记录</h2>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>时间</th><th>提供方</th><th>结果</th></tr></thead><tbody>
+      {unlockTests.map(({ b, t }) => <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a></td><td>{t.datetime}</td><td>{t.provider}</td><td>{t.lines.join('；')}</td></tr>)}
+    </tbody></table></div>
+    <p>资料库中 {BRANDS.filter((b) => !b.latency && b.tests.length === 0).length} 家品牌的测速一栏为“待观察”，本站暂无这些品牌的任何测试资料。</p>
+  </>}
+
+  {s === 'nodes' && <><h2>各品牌节点数量与地区</h2><Tables kind="nodes" /></>}
+  {(s === 'network' || s === 'ip') && <><h2>各品牌线路、协议与 IP 属性（品牌宣称）</h2><Tables kind="lines" /></>}
+  {s === 'clients' && <><h2>客户端与设备支持</h2><Tables kind="clients" /></>}
+  {s === 'risk' && <><h2>售后与付款条件对照</h2><Tables kind="service" /></>}
+  {s === 'comparison' && <><h2>{BRAND_COUNT} 个品牌横向对照</h2><Tables kind="compare" />
+    <h2>常见的两两对比思路</h2>
+    <ul>
+      <li>同为入门 ¥20 档：<a href="/brands/twilight/">暮光加速</a>（120 GB）、<a href="/brands/quanqiuyun/">全球云</a>（120 GB）、<a href="/brands/kuajie/">跨界云</a>（120 GB）、<a href="/brands/lingdongyun/">灵动云</a>（100 GB）——流量配额接近，差异主要在线路宣称、长周期折扣与售后条件。</li>
+      <li>同为 ¥25 档：<a href="/brands/breezenet/">微风网络</a> 200 GB 但不支持退款；<a href="/brands/laddercloud/">梯子云</a> 125 GB 且入门档为基础中转线路。</li>
+      <li>大流量档：<a href="/brands/wavenet/">浪网</a> 2000 GB ¥200/月 与 <a href="/brands/kuajie/">跨界云</a> 1800 GB ¥130/月，单价差异明显，但跨界云客服仅上班时间。</li>
+    </ul></>}
+
+  {posts.length > 0 && <><h2>{cat.name}文章</h2><PostList posts={posts} /></>}
+  {s === 'reviews' && <><h2>品牌档案</h2><ul>{BRANDS_BY_ORDER.map((b) => <li><a href={`/brands/${b.slug}/`}>{b.name}资料档案</a>{b.selfOwned && <SelfNote />}：{b.positioning}（{yen(entryPlan(b).m)} 起）</li>)}</ul></>}
+  {s === 'news' && <><h2>资料整理记录</h2><p>2026-12-09：首批收录资料库 34 家品牌，建立 16 份档案。2026-12-10：其余 18 家补建完整档案，全部 {BRAND_COUNT} 家可在 <a href="/brands/">品牌大全</a> 查看。全部变更见 <a href="/updates/">更新记录</a> 与 <a href="/annual/">2027 年度档案</a>。</p></>}
+</Base>

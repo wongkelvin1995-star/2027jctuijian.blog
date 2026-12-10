@@ -1,0 +1,64 @@
+---
+// 品牌价值卡片（34 家统一结构，内容全部读取 brands.ts 资料库）
+// 顺序：识别 → 服务标签 → 价格 → 每GB/最高流量 → 定位 → 服务特点 → 推荐理由 → 适合人群 → 购买前注意 → 入口 → 推广说明
+import { type Brand, entryPlan, entryPerGB, maxGB, yearlyPackInfo, scoreOf, yen, lineTags, platformsOf, clashOK, logoOf, logoAlt } from '../data/brands';
+interface Props { b: Brand; rank?: number; heading?: 'h2' | 'h3' }
+const { b, rank, heading = 'h3' } = Astro.props;
+const H = heading;
+const e = entryPlan(b);
+const yp = yearlyPackInfo(b);
+const sc = scoreOf(b);
+const missing = (s?: string) => !s || /暂无资料|资料未列出|未注明|未列出/.test(s);
+const tags = [
+  ...lineTags(b).filter((t) => t !== '未注明'),
+  ...(/^(全节点|全线|所有节点)?\s*1x/.test(b.multiplier) ? ['全节点 1x'] : []),
+  ...(/^(全套餐|全部套餐)?不限/.test(b.devices) ? ['不限设备'] : []),
+  ...(clashOK(b) ? ['支持第三方客户端'] : []),
+];
+const plats = platformsOf(b);
+const features = [
+  `线路（品牌宣称）：${b.lineType}`,
+  [missing(b.multiplier) ? '' : `倍率：${b.multiplier}`, missing(b.devices) ? '' : `设备：${b.devices}`].filter(Boolean).join('；'),
+  missing(b.protocols) ? '' : `协议：${b.protocols}`,
+  `客户端：${plats.length ? plats.join('、') : b.systems}${clashOK(b) ? '；可导入 Clash 等第三方客户端' : ''}`,
+  `节点：${b.nodeTotal} 个${b.regions.length ? `，${b.regions.map((r) => `${r.name} ${r.count}`).join('、')}` : '，资料未给出分地区数量'}`,
+].filter(Boolean).slice(0, 5);
+const cautions = [...b.limitations.slice(0, 2), missing(b.subscription) ? '' : `第三方订阅：${b.subscription}`].filter(Boolean);
+---
+<article class="bcard" id={`card-${b.slug}`}>
+  <header class="head">
+    <img class="blogo" src={logoOf(b)} alt={logoAlt(b)} width="44" height="44" loading="lazy" decoding="async" />
+    <div>
+      <H class="bname"><a href={`/brands/${b.slug}/`}>{b.name}</a></H>
+      <span class="statlabel">编辑推荐顺序第 {rank ?? b.order} 位 · <a href="/methodology/#score" title="按资料库字段计算的资料评价，不是测速或稳定性排名">资料综合分 <b class="score">{sc.total}</b>/100</a></span>
+    </div>
+  </header>
+
+  {tags.length > 0 && <ul class="chips" aria-label="核心服务标签">{tags.map((t) => <li class="chip">{t}</li>)}</ul>}
+
+  <div class="price" aria-label="最低价格">
+    <p class="main">月付 <b>{yen(e.m)}</b><span> / {e.gb} GB</span><small>（{e.name}）</small></p>
+    {e.y
+      ? <p>年付 <strong>{yen(e.y)}</strong>（同为{e.name}，一次付 12 个月）· 折合 ¥{(e.y / 12).toFixed(2)}/月</p>
+      : <p>{e.name}资料未列出年付价格</p>}
+    {yp && <p>年付小包：{yp.name} <strong>¥{yp.price}/年</strong>{yp.gb && `（每月 ${yp.gb} GB）`}，折合 ¥{yp.perMonth.toFixed(2)}/月</p>}
+    <p class="unit">每 GB ¥{entryPerGB(b).toFixed(3)}（入门档） · 最高 {maxGB(b)} GB/月</p>
+  </div>
+
+  <p class="pos"><span class="lbl">核心定位（品牌说明）</span>{b.positioning}</p>
+
+  <ul class="feat" aria-label="服务特点">{features.map((f) => <li>{f}</li>)}</ul>
+
+  {b.pitch && <p class="why"><span class="lbl">编辑推荐理由</span>{b.pitch}</p>}
+
+  <dl>
+    <dt>适合</dt><dd>{b.fits.slice(0, 2).join('；')}</dd>
+    {cautions.length > 0 && <><dt>注意</dt><dd><ul class="cau">{cautions.map((c) => <li>{c}</li>)}</ul></dd></>}
+  </dl>
+
+  <div class="acts">
+    <a class="btn outline" href={`/brands/${b.slug}/`}>查看品牌详情</a>
+    {b.aff && <a class="btn solid" href={b.aff} target="_blank" rel="sponsored nofollow noopener noreferrer">访问品牌（推广链接）</a>}
+  </div>
+  <p class="aff-note">推广链接：通过此链接注册或购买，本站可能获得佣金，不影响购买价格。价格为 2026-12-09 资料库数据，以官网结算页为准。</p>
+</article>

@@ -1,0 +1,34 @@
+---
+import SelfNote from './SelfNote.astro';
+import type { Brand } from '../data/brands';
+interface Props { brand: Brand; heading?: boolean; lazy?: boolean }
+const { brand, heading = true, lazy = true } = Astro.props;
+const l = brand.latency!;
+const alt = `${brand.name}节点延迟截图：北京时间${l.window}，${l.nodes}个节点中${l.ok}个有读数，平均延迟${l.avg}毫秒`;
+---
+<section>
+  {heading && <h3>{brand.name}：{l.window} 延迟截图{brand.selfOwned && <SelfNote />}</h3>}
+  <div class="cols">
+    <figure>
+      <a href={l.image}><img class="shot" src={l.image} width={l.width} height={l.height} alt={alt} loading={lazy ? 'lazy' : 'eager'} decoding="async" /></a>
+      <figcaption>{brand.name}，北京时间 {l.window}，{l.date}。资料状态：{l.provider}。{l.sourceNote}。原图标题中的“实测”为原图措辞，本站未独立复核。</figcaption>
+    </figure>
+    <div>
+      <ul>
+        <li>测试日期：{l.date}</li>
+        <li>测试时段：北京时间 {l.window}，{l.period}</li>
+        <li>样本：{l.nodes} 个节点，{l.ok} 个有读数，超时 {l.timeout} 个{l.timeoutNodes.length > 0 && `（${l.timeoutNodes.join('、')}）`}</li>
+        <li>平均延迟 {l.avg} ms（不含超时）｜最低 {l.min} ms｜最高 {l.max} ms</li>
+        {l.aux && <li>辅助策略（不计入统计）：自动选择 {l.aux.auto} ms、故障转移 {l.aux.failover} ms、DIRECT {l.aux.direct} ms</li>}
+        {l.sampleNote && <li>样本说明：{l.sampleNote}</li>}
+      </ul>
+      <div class="tw"><table class="compact">
+        <thead><tr><th>地区</th><th class="r">节点</th><th class="r">有读数</th><th class="r">超时</th><th class="r">平均</th><th class="r">区间</th></tr></thead>
+        <tbody>{l.regions.map((r) => (
+          <tr><td>{r.region}</td><td class="r">{r.nodes}</td><td class="r">{r.ok}</td><td class="r">{r.timeout}</td><td class="r">{r.avg === null ? '—' : `${r.avg} ms`}</td><td class="r">{r.min === null ? '—' : `${r.min}–${r.max} ms`}</td></tr>
+        ))}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <ul>{l.observations.map((o) => <li>{o}</li>)}</ul>
+</section>

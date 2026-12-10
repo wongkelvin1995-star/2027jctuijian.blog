@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import SelfNote from '../components/SelfNote.astro';
+import { SITE } from '../data/site';
+import { BRANDS_BY_ORDER, BRAND_COUNT, FIRST_LISTED, entryPlan, minYearly, maxGB, historyOf, brandCreated, yen } from '../data/brands';
+import { cnDate } from '../lib/content';
+
+const changes = BRANDS_BY_ORDER.flatMap((b) => historyOf(b).filter((h) => h.date > FIRST_LISTED).map((h) => ({ b, h }))).sort((a, z) => z.h.date.localeCompare(a.h.date));
+const title = '2027机场品牌变化与价格记录：年度档案基线';
+const description = `2027机场年度档案：以2026-12-09资料库为初始基线，记录${BRAND_COUNT}家机场品牌的套餐价格、节点、线路、订阅政策与售后变化，只收录真实发生且有日期的记录。`;
+---
+<Base title={`${title} - ${SITE.name}`} description={description} path="/annual/" crumbs={[{ name: '2027 年度档案', href: '/annual/' }]}>
+  <h1>2027 机场品牌变化与价格记录</h1>
+  <p>年度档案是本站和一般推荐页最大的不同：每家品牌的价格、套餐、节点、线路、订阅政策、客服售后和优惠码，都以 {cnDate(FIRST_LISTED)} 的资料库版本为初始基线，之后的每一次变化按实际日期追加。没有发生变化的月份不会生成空白页面，也不会补写 2027 年还没有发生的记录。所有品牌的档案记录按同一规则登记。</p>
+
+  <section class="section-card">
+    <h2>记录规则</h2>
+    <ul>
+      <li>记录对象：套餐价格、新增或取消套餐、节点数量与地区、线路说法、第三方订阅政策、客服与售后政策、优惠码、测试记录、资料更正。</li>
+      <li>每条记录写明日期、变化内容与来源；来源不明的变化不记录。</li>
+      <li>旧数据不删除：变化前后的数值同时保留，方便对照。</li>
+      <li>测试记录只登记真实发生的测试，并写明提供方、工具与环境。</li>
+    </ul>
+  </section>
+
+  <section class="section-card">
+    <h2>已记录的变化</h2>
+    {changes.length ? <ul class="history">{changes.map(({ b, h }) => <li><time datetime={h.date}>{h.date}</time><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <SelfNote />}：{h.note}</li>)}</ul> : <p>基线建立后尚无变化记录。</p>}
+    <p class="muted">站点层面的变更（新增页面、方法调整）见 <a href="/updates/">更新记录</a>。</p>
+  </section>
+
+  <section class="section-card">
+    <h2>年度基线（{cnDate(FIRST_LISTED)}）</h2>
+    <p>下表是每家品牌进入年度档案时的关键数字。以后某个字段发生变化，会在品牌档案的“年度资料记录”和上方列表中同时出现。</p>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>品牌</th><th>档案建立</th><th class="r">周期套餐</th><th class="r">入门月付</th><th class="r">最低年付</th><th class="r">最高流量</th><th class="r">登记节点</th><th>优惠码</th></tr></thead>
+      <tbody>{BRANDS_BY_ORDER.map((b) => { const e = entryPlan(b); const y = minYearly(b); return (
+        <tr><td>{b.order}</td><td><a href={`/brands/${b.slug}/#history`}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{brandCreated(b)}</td><td class="r">{b.plans.length}</td><td class="r">{yen(e.m)}</td><td class="r">{y ? yen(y.price) : '—'}</td><td class="r">{maxGB(b)} GB</td><td class="r">{b.nodeTotal}</td><td>{b.coupon.code}</td></tr>
+      ); })}</tbody>
+    </table></div>
+  </section>
+
+  <section class="section-card">
+    <h2>2027 年的记录计划</h2>
+    <p>进入 2027 年后，本站按月核对一次各品牌的价格、套餐与政策；有变化时写入对应品牌档案并在此汇总。作者本人的测试记录开始后，会连同测试日期、时段、网络环境和原始截图一起登记，届时才会讨论评分。计划细节见 <a href="/news/2027-research-plan/">2027 年度资料研究计划</a>。</p>
+  </section>
+</Base>

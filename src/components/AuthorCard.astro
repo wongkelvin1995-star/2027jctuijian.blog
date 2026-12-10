@@ -1,0 +1,14 @@
+---
+// 文章底部作者卡片（Kelvin-Author-Profile.md 05 节）：个人简介与商业披露分行呈现
+import { SITE } from '../data/site';
+const a = SITE.author;
+---
+<aside class="author-card" aria-label="作者介绍">
+  {a.avatar && <a href={a.url} rel="author"><img src={a.avatar} alt={a.avatarAlt} width="96" height="96" loading="lazy" /></a>}
+  <div>
+    <p class="author-card__name">作者：<a href={a.url} rel="author">{a.display}</a> · {a.identity}</p>
+    <p class="author-card__bio">{a.bioShort}</p>
+    <p class="author-card__disclosure">{a.disclosureLine}<a href={`${a.url}#disclosure`}>查看披露说明</a></p>
+    <p class="author-card__links"><a href={a.url}>查看 Kelvin 的全部文章</a> · <a href={`mailto:${a.email}`}>联系作者</a> · <a href="/corrections/">提交更正</a></p>
+  </div>
+</aside>

@@ -1,0 +1,23 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import PostList from '../../../../components/PostList.astro';
+import { SITE } from '../../../../data/site';
+import { getPosts, type Post } from '../../../../lib/content';
+
+// 只为存在已发布文章的月份生成归档页
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const months = [...new Set(posts.map((p) => p.data.publishedAt.slice(0, 7)))];
+  return months.map((m) => ({ params: { year: m.slice(0, 4), month: m.slice(5, 7) }, props: { posts: posts.filter((p) => p.data.publishedAt.startsWith(m)) } }));
+}
+const { year, month } = Astro.params;
+const { posts } = Astro.props as { posts: Post[] };
+const path = `/archive/${year}/${month}/`;
+const label = `${year}年${Number(month)}月`;
+---
+<Base title={`${label}文章归档 - ${SITE.name}`} description={`${SITE.name}${label}发布的全部文章（共${posts.length}篇），涵盖机场排行榜研究、测速解读、线路知识、套餐价格与年度观察计划。`}
+  path={path} crumbs={[{ name: `${label}归档`, href: path }]}>
+  <h1>{label}文章归档</h1>
+  <p>{label}是本站启动的月份，共发布 {posts.length} 篇研究文章，以资料整理方法、测速与线路基础知识、2027 年度观察计划为主。同月还建立了 <a href="/brands/">16 份品牌档案</a> 与 <a href="/wiki/">12 篇知识百科</a>。</p>
+  <PostList posts={posts} />
+</Base>

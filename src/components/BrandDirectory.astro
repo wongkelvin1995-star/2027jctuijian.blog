@@ -1,0 +1,79 @@
+---
+// 全部品牌目录：所有卡片直接输出到 HTML（可抓取），搜索 / 排序 / 筛选为渐进增强
+import { BRANDS_BY_ORDER, entryPlan, minYearly, maxGB, entryPerGB, lineTags, platformsOf, clashOK, logoOf, logoAlt, scoreOf, yen, type Brand } from '../data/brands';
+import BrandCard from './BrandCard.astro';
+interface Props { id?: string; full?: boolean }
+const { id = 'directory', full = false } = Astro.props;
+const REGIONS = ['香港', '台湾', '日本', '新加坡', '美国', '韩国', '英国', '德国', '马来西亚'];
+const regionsOf = (b: Brand) => {
+  const txt = `${b.regions.map((r) => r.name).join(' ')} ${b.nodeSource} ${b.nodeNote ?? ''}`;
+  return REGIONS.filter((r) => txt.includes(r));
+};
+const rows = BRANDS_BY_ORDER.map((b) => {
+  const e = entryPlan(b);
+  const y = minYearly(b);
+  return { b, e, y, max: maxGB(b), pgb: entryPerGB(b), lines: lineTags(b), plats: platformsOf(b), clash: clashOK(b), regions: regionsOf(b) };
+});
+---
+<div class="dirwrap" id={id}>
+  <div class="dir-tools" role="search" aria-label="品牌目录筛选">
+    <label>搜索品牌<input type="search" data-f="q" placeholder="输入品牌名，如 灵动云、Firefly" /></label>
+    <label>排序<select data-f="sort">
+      <option value="order">编辑推荐顺序</option>
+      <option value="m">最低月付从低到高</option>
+      <option value="y">最低年付从低到高</option>
+      <option value="pgb">入门每 GB 成本从低到高</option>
+      <option value="max">最高月流量从高到低</option>
+    </select></label>
+    <label>线路（品牌宣称）<select data-f="line"><option value="">全部</option><option>IEPL</option><option>IPLC</option><option>BGP</option><option>中转</option></select></label>
+    <label>每月流量<select data-f="gb"><option value="">不限</option><option value="500">最高档 ≥ 500 GB</option><option value="1000">大流量 ≥ 1000 GB</option><option value="1500">大流量 ≥ 1500 GB</option></select></label>
+    <label>客户端<select data-f="client"><option value="">不限</option><option>Windows</option><option>macOS</option><option>iOS</option><option>Android</option><option>Linux</option><option value="clash">第三方（Clash 等）</option></select></label>
+    <label>节点地区<select data-f="region"><option value="">不限</option>{REGIONS.map((r) => <option>{r}</option>)}</select></label>
+  </div>
+  <p class="dir-count" aria-live="polite">共 <b data-count>{rows.length}</b> / {rows.length} 家品牌。筛选只依据资料库字段，不代表推荐程度。</p>
+  {full && <p class="dir-count">“访问品牌”按钮为推广链接，通过链接注册或购买时本站可能获得佣金，不影响购买价格；资料综合分按资料库字段计算，不是测速排名。</p>}
+  <div class={full ? 'cardgrid' : 'grid dirgrid'} data-grid>
+    {rows.map(({ b, e, y, max, pgb, lines, plats, clash, regions }) => {
+      const attrs = { 'data-card': '', 'data-name': `${b.name} ${b.en} ${(b.aliases ?? []).join(' ')}`.toLowerCase(), 'data-order': b.order, 'data-m': e.m, 'data-y': y?.price ?? 99999, 'data-pgb': pgb.toFixed(4), 'data-max': max,
+        'data-lines': lines.join(','), 'data-clients': [...plats, clash ? 'clash' : ''].join(','), 'data-regions': regions.join(',') };
+      return full ? (
+        <div class="cardwrap" {...attrs}><BrandCard b={b} /></div>
+      ) : (
+      <article class="dcard" {...attrs}>
+        <div class="head">
+          <img class="blogo" src={logoOf(b)} alt={logoAlt(b)} width="40" height="40" loading="lazy" decoding="async" />
+          <div><h3><a href={`/brands/${b.slug}/`}>{b.name}</a></h3><span class="statlabel">#{b.order} · 资料综合分 {scoreOf(b).total}/100</span></div>
+        </div>
+        <p>{b.positioning}</p>
+        <div class="kv">月付 <b>{yen(e.m)}</b> / {e.gb} GB{e.y ? <> · 年付 {yen(e.y)}（折合 ¥{(e.y / 12).toFixed(2)}/月）</> : ' · 入门档无年付资料'}</div>
+        <div class="kv">每 GB ¥{pgb.toFixed(3)} · 最高 {max} GB/月</div>
+        <ul class="chips">{lines.map((t) => <li class="chip">{t}</li>)}{clash && <li class="chip gray">支持第三方</li>}</ul>
+        <div class="acts"><a class="btn" href={`/brands/${b.slug}/`}>查看品牌详情</a>{b.aff && <a class="btn solid" href={b.aff} target="_blank" rel="sponsored nofollow noopener noreferrer">访问品牌（推广链接）</a>}</div>
+      </article>
+      );
+    })}
+  </div>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>('.dirwrap').forEach((root) => {
+    const grid = root.querySelector<HTMLElement>('[data-grid]')!;
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-card]'));
+    const get = (k: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-f="${k}"]`)!.value.trim();
+    const count = root.querySelector('[data-count]')!;
+    const run = () => {
+      const q = get('q').toLowerCase(), line = get('line'), gb = Number(get('gb') || 0), client = get('client'), region = get('region'), sort = get('sort');
+      let n = 0;
+      for (const c of cards) {
+        const d = c.dataset;
+        const ok = (!q || d.name!.includes(q)) && (!line || d.lines!.split(',').includes(line)) && (!gb || Number(d.max) >= gb)
+          && (!client || d.clients!.split(',').includes(client)) && (!region || d.regions!.split(',').includes(region));
+        c.hidden = !ok; if (ok) n++;
+      }
+      const dir = sort === 'max' ? -1 : 1;
+      const key = sort === 'order' ? 'order' : sort;
+      cards.sort((a, b) => dir * (Number(a.dataset[key]) - Number(b.dataset[key])) || Number(a.dataset.order) - Number(b.dataset.order)).forEach((c) => grid.appendChild(c));
+      count.textContent = String(n);
+    };
+    root.querySelectorAll('[data-f]').forEach((el) => { el.addEventListener('input', run); el.addEventListener('change', run); });
+  });
+</script>

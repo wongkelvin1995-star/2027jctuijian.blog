@@ -1,0 +1,21 @@
+---
+import SimplePage from '../components/SimplePage.astro';
+import { SITE } from '../data/site';
+---
+<SimplePage seoTitle="联系我们：纠错、资料补充与联系方式" h1="联系我们" name="联系我们" path="/contact/"
+  description="联系2027机场推荐：内容由 Kelvin（凯文）负责，可通过邮箱提交纠错、品牌资料补充与其他问题，并说明本站不提供的服务。">
+  <p>本站内容由 <a href="/author/kelvin/" rel="author">Kelvin（凯文）</a> 负责撰写与编辑。本站只提供邮箱一种联系方式，不使用社交账号。</p>
+  <ul>
+    <li>邮箱：<a href={`mailto:${SITE.author.email}`}>{SITE.author.email}</a></li>
+  </ul>
+  <h2>适合通过邮件联系的事项</h2>
+  <ul>
+    <li>指出文章或品牌档案中的错误、过期信息（请附可核对依据，流程见 <a href="/corrections/">内容纠错</a>）。</li>
+    <li>品牌方补充或更新资料（价格、节点、条款），请注明资料获取时间。</li>
+    <li>对本站编辑规范或评估方法的意见。</li>
+  </ul>
+  <h2>纠错与反馈</h2>
+  <p>来信请写明页面地址、有误的内容与依据。Kelvin 会先核实，确认后更正，并如实更新页面的修改时间。</p>
+  <h2>本站不提供的服务</h2>
+  <p>本站不代售任何机场服务，不处理各品牌的订单、退款与技术支持；这类问题请直接联系对应品牌的官方客服。</p>
+</SimplePage>

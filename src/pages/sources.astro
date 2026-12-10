@@ -1,0 +1,31 @@
+---
+import SelfNote from '../components/SelfNote.astro';
+import SimplePage from '../components/SimplePage.astro';
+import { LATENCY_IMAGES } from '../data/brands';
+---
+<SimplePage seoTitle="资料来源：品牌资料库、测速截图与资料状态说明" h1="资料来源与状态说明" name="资料来源" path="/sources/"
+  description="2027机场推荐的资料来源说明：品牌资料库版本与范围、6组节点延迟截图的来源与日期、品牌方测速与检测资料，以及已发现的资料矛盾。">
+  <h2>品牌资料库</h2>
+  <ul>
+    <li>名称：机场资料库（34 家），版本日期 2026-12-09。</li>
+    <li>内容：品牌概况、套餐价格、流量规则、节点与线路、客户端、流媒体与 AI 说明、优惠码、客服与退款、测试记录。</li>
+    <li>提供方：品牌方与站长。资料库自身标注“已核实（依据站长核实数据）”；本站编辑未独立访问官网复核，因此本站统一标注为“品牌方提供”。</li>
+    <li>使用范围：全部 34 家建立完整档案（第 1–16 号 2026-12-09 建档，第 17–34 号 2026-12-10 补建）。</li>
+  </ul>
+  <h2>节点延迟截图（6 组）</h2>
+  <div class="tw"><table><thead><tr><th>品牌</th><th>日期</th><th>时段</th><th>提供方</th><th>说明</th></tr></thead><tbody>
+    {LATENCY_IMAGES.map(({ brand, img }) => <tr><td><a href={`/brands/${brand.slug}/`}>{brand.name}</a>{brand.selfOwned && <SelfNote />}</td><td>{img.date}</td><td>{img.window}</td><td>{img.provider}</td><td>{img.sourceNote}</td></tr>)}
+  </tbody></table></div>
+  <p>截图为站长提供的整理图。按本站不展示其他网站域名的规定，图中原有的出处域名已经遮去，图中数据、文字与版式都没有改动。原图标题中的“实测”为原图措辞，不代表本站作者的测试。</p>
+  <h2>品牌方测速与检测</h2>
+  <p>微风网络、大佬云、无忧连接、Firefly、唯兔云、灵猫网络、跨界云、闪跃有品牌方使用 MiaoKo 测速机器人在“珠海联通 9 Gbps 测试线路”上的测速记录，时间在 2026-05-02 至 2026-09-23 之间，均已超过 30 天复核周期，按历史资料呈现。</p>
+  <h2>已发现的资料问题</h2>
+  <ul>
+    <li>飞猫云：各地区节点数之和已等于总数 63，但地区列表另含 9 个地区；线路登记为 IPLC，截图节点名含 IEPL。</li>
+    <li>微风网络、唯兔云：登记的节点分布与品牌方测速样本不一致。</li>
+    <li>微风网络御风、灵猫网络 Big：年付折扣比例与同品牌其他档位差异较大，待确认。</li>
+    <li>Firefly：倍率未登记；节点数在不同段落中为“约 50 个”与“49 个”。</li>
+    <li>全球云：测速资料为“待观察”。</li>
+  </ul>
+  <p>这些问题已在对应品牌档案中标注，待品牌方或站长确认后更新。</p>
+</SimplePage>

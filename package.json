@@ -1,0 +1,17 @@
+{
+  "name": "2027jctuijian-blog",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "2027机场推荐 - 2027jctuijian.blog 静态站点（Astro SSG）",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:site": "node scripts/site-check.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.4.14"
+  }
+}

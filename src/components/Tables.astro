@@ -1,0 +1,93 @@
+---
+import SelfNote from './SelfNote.astro';
+// 可复用的数据表（全部由 brands.ts 原始数据推导）
+import { BRANDS_BY_ORDER, entryPlan, minYearlyEquivalent, maxGB, yearlyPack, scoreOf, yen, type Brand } from '../data/brands';
+interface Props {
+  kind: 'overview' | 'price-entry' | 'perGB' | 'nodes' | 'lines' | 'clients' | 'service' | 'cheap' | 'compare';
+  brands?: Brand[];
+}
+const { kind } = Astro.props;
+const list = Astro.props.brands ?? BRANDS_BY_ORDER;
+const self = (b: Brand) => (b.selfOwned ? '（本站作者 Kelvin 运营）' : '');
+const fx = (n: number, d = 3) => n.toFixed(d);
+const perGBRows = list.map((b) => {
+  const e = entryPlan(b);
+  const top = [...b.plans].filter((p) => p.m && !p.note?.includes('限时')).sort((a, z) => z.gb - a.gb)[0];
+  return { b, e, top, eg: e.m! / e.gb, tg: top.m! / top.gb };
+}).sort((a, z) => a.eg - z.eg);
+const cheapRows = [...list].sort((a, z) => entryPlan(a).m! - entryPlan(z).m!);
+---
+{kind === 'overview' && (
+<div class="tw"><table>
+  <caption class="skip">2027机场推荐综合对比表</caption>
+  <thead><tr><th>顺序</th><th>品牌</th><th>线路（品牌宣称）</th><th>节点</th><th class="r">入门月付</th><th class="r">最高月流量</th><th class="r">资料综合分</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td>{b.order}</td><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{b.lineType.length > 22 ? b.lineType.slice(0, 22) + '…' : b.lineType}</td><td style="white-space:nowrap">{b.nodeTotal} 个</td><td class="r">{yen(entryPlan(b).m)} / {entryPlan(b).gb} GB</td><td class="r">{maxGB(b)} GB</td><td class="r score"><b>{scoreOf(b).total}</b><small>/100</small></td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'price-entry' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>入门套餐</th><th class="r">月付</th><th class="r">年付</th><th class="r">年付折合月价</th><th>年付小包</th><th>优惠码</th></tr></thead>
+  <tbody>{list.map((b) => { const e = entryPlan(b); const yp = yearlyPack(b); return (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td>{e.name}（{e.gb} GB/月）</td><td class="r">{yen(e.m)}</td><td class="r">{yen(e.y)}</td><td class="r">{e.y ? '¥' + (e.y / 12).toFixed(2) : '—'}</td><td>{yp ? `${yp.price}（${yp.detail.split('，')[0]}）` : '暂无资料'}</td><td>{b.coupon.code}（{b.coupon.discount}）</td></tr>
+  ); })}</tbody>
+</table></div>
+)}
+{kind === 'perGB' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>入门档</th><th class="r">入门每GB</th><th>最高档</th><th class="r">最高档每GB</th><th class="r">最低年付折合月价</th></tr></thead>
+  <tbody>{perGBRows.map((r) => (
+    <tr><td><a href={`/brands/${r.b.slug}/`}>{r.b.name}</a>{self(r.b)}</td><td>{yen(r.e.m)} / {r.e.gb} GB</td><td class="r">¥{fx(r.eg)}</td><td>{yen(r.top.m)} / {r.top.gb} GB</td><td class="r">¥{fx(r.tg)}</td><td class="r">{minYearlyEquivalent(r.b) ? '¥' + minYearlyEquivalent(r.b)!.toFixed(2) : '—'}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'cheap' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th class="r">最低常规月付</th><th>流量</th><th>年付小包</th><th>优惠码限制</th><th>付款方式</th></tr></thead>
+  <tbody>{cheapRows.map((b) => { const e = entryPlan(b); const yp = yearlyPack(b); return (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td class="r">{yen(e.m)}</td><td>{e.gb} GB/月</td><td>{yp ? `${yp.price}，${yp.detail}` : '暂无资料'}</td><td>{[b.coupon.excludes ? '不适用：' + b.coupon.excludes : '', b.coupon.limit ?? ''].filter(Boolean).join('；') || '资料未注明'}</td><td>{b.payment}</td></tr>
+  ); })}</tbody>
+</table></div>
+)}
+{kind === 'nodes' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th class="r">总数</th><th>地区分布</th><th>数量来源</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td class="r">{b.nodeTotal}</td><td>{b.regions.map((r) => `${r.name} ${r.count}`).join('、')}{b.nodeNote && <><br /><small>注：{b.nodeNote}</small></>}</td><td>{b.nodeSource}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'lines' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>线路类型（品牌宣称）</th><th>协议</th><th>倍率</th><th>IP 属性</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td>{b.lineType}</td><td>{b.protocols}</td><td>{b.multiplier}</td><td>{b.ipClaim ?? '暂无资料'}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'clients' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>支持系统</th><th>使用方式</th><th>第三方客户端 / 订阅</th><th>设备数</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td>{b.systems}</td><td>{b.usage}</td><td>{b.clash}；{b.subscription}</td><td>{b.devices}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'service' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>客服渠道</th><th>服务时间</th><th>退款</th><th>试用</th><th>付款</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td>{b.support}</td><td>{b.supportHours}</td><td>{b.refund}</td><td>{b.trial}</td><td>{b.payment}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+{kind === 'compare' && (
+<div class="tw"><table>
+  <thead><tr><th>品牌</th><th>成立</th><th>线路</th><th>协议</th><th class="r">节点</th><th class="r">入门</th><th>设备</th><th>退款</th></tr></thead>
+  <tbody>{list.map((b) => (
+    <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{self(b)}</td><td>{b.founded}</td><td>{b.lineType}</td><td>{b.protocols}</td><td class="r">{b.nodeTotal}</td><td class="r">{yen(entryPlan(b).m)}/{entryPlan(b).gb}GB</td><td>{b.devices}</td><td>{b.refund}</td></tr>
+  ))}</tbody>
+</table></div>
+)}
+<p class="muted" style="font-size:12px">资料来源：本站品牌资料库（2026-12-09 版本，品牌方提供）。“每GB”“折合月价”为本站按原始价格计算，未计优惠码；实付金额以官网结算页为准。</p>

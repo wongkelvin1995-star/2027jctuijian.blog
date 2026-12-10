@@ -1,0 +1,123 @@
+---
+import Base from '../layouts/Base.astro';
+import Disclosure from '../components/Disclosure.astro';
+import SelfNote from '../components/SelfNote.astro';
+import { SITE } from '../data/site';
+import {
+  BRANDS, BRANDS_BY_ORDER, BRAND_COUNT, entryPlan, minYearly, maxGB, bestMonthlyPerGB, lineTags, platformsOf, clashOK, yen, type Brand,
+} from '../data/brands';
+
+const L = (b: Brand) => `/brands/${b.slug}/`;
+const e = entryPlan;
+const cheap = [...BRANDS].sort((a, z) => e(a).m! - e(z).m! || a.order - z.order).slice(0, 10);
+const value = BRANDS.map((b) => ({ b, x: bestMonthlyPerGB(b) })).sort((a, z) => a.x.v - z.x.v).slice(0, 10);
+const big = BRANDS.filter((b) => maxGB(b) >= 1000).sort((a, z) => maxGB(z) - maxGB(a) || a.order - z.order);
+const iepl = BRANDS_BY_ORDER.filter((b) => lineTags(b).includes('IEPL'));
+const iplc = BRANDS_BY_ORDER.filter((b) => lineTags(b).includes('IPLC'));
+const refundOK = (b: Brand) => !/不支持退款|暂无资料|资料未列出|未列出|后续公布/.test(b.refund);
+const monthly = [...BRANDS].filter((b) => e(b).m! <= 25 && refundOK(b)).sort((a, z) => e(a).m! - e(z).m!);
+const yearly = BRANDS.map((b) => { const p = e(b); return { b, p, d: p.y && p.m ? 1 - p.y / (p.m * 12) : null }; }).filter((x) => x.d !== null).sort((a, z) => z.d! - a.d!).slice(0, 12);
+const multi = BRANDS_BY_ORDER.map((b) => ({ b, p: b.plans.find((p) => p.y3 || p.y2) })).filter((x) => x.p);
+const clients = BRANDS_BY_ORDER.filter((b) => clashOK(b) && platformsOf(b).length >= 4);
+const ipBrands = BRANDS_BY_ORDER.filter((b) => b.ipClaim && /原生|住宅|家宽|独享|专属/.test(b.ipClaim));
+const title = `2027机场选购决策中心：便宜、性价比、大流量、专线与年付机场怎么选`;
+const description = `2027机场选购决策中心：按便宜、高性价比、大流量、IEPL、IPLC、月付、年付、客户端兼容、原生IP宣称与多年付十类需求，用${BRAND_COUNT}家品牌的真实套餐资料给出筛选标准、结果与限制。`;
+const SECTIONS = [['cheap', '便宜机场'], ['value', '高性价比机场'], ['bigtraffic', '大流量机场'], ['iepl', 'IEPL 专线机场'], ['iplc', 'IPLC 专线机场'], ['monthly', '月付机场'], ['yearly', '年付机场'], ['clients', '客户端兼容机场'], ['ip', '原生 IP 相关'], ['multiyear', '多年付机场']];
+---
+<Base title={`${title} - ${SITE.name}`} description={description} path="/buyers/" crumbs={[{ name: '选购决策中心', href: '/buyers/' }]}>
+  <Fragment slot="aside">
+    <nav class="toc" aria-label="分类目录"><h2>十类选购需求</h2><ol>{SECTIONS.map(([id, t]) => <li><a href={`#${id}`}>{t}</a></li>)}</ol></nav>
+  </Fragment>
+  <h1>2027 机场选购决策中心</h1>
+  <p>这一页把常见的十种选购需求拆开，每一类都先写明筛选标准，再用 {BRAND_COUNT} 家品牌的资料库字段（2026-12-09，品牌方提供）给出结果。所有结果都是“按标准筛出的资料”，不是推荐名次；线路、IP 与流媒体都属于品牌宣称，本站没有测试过。</p>
+  <Disclosure mode="full" />
+  <details class="toc-mobile"><summary>十类选购需求</summary><ol>{SECTIONS.map(([id, t]) => <li><a href={`#${id}`}>{t}</a></li>)}</ol></details>
+
+  <section class="section-card" id="cheap">
+    <h2>便宜机场</h2>
+    <p><strong>标准：</strong>按入门档的常规月付价从低到高，限时价、首月价不计入。<strong>适合：</strong>每月用量在 100 GB 左右、想先低成本试用的读者。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>入门套餐</th><th class="r">月付</th><th class="r">每月流量</th><th>选购理由</th></tr></thead><tbody>
+      {cheap.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{e(b).name}{e(b).note && <small>（{e(b).note}）</small>}</td><td class="r">{yen(e(b).m)}</td><td class="r">{e(b).gb} GB</td><td>{b.fits[0]}</td></tr>)}
+    </tbody></table></div>
+    <p class="muted"><strong>限制：</strong>入门档流量少，超出后需买重置包或升级；优惠码多只用于首单。更多见 <a href="/cheap/">便宜机场专题</a>。</p>
+  </section>
+
+  <section class="section-card" id="value">
+    <h2>高性价比机场</h2>
+    <p><strong>标准：</strong>在每家品牌的全部月付套餐中，取“月付价 ÷ 每月流量”最低的一档，再在品牌之间比较。<strong>适合：</strong>用量明确、愿意按自己需要的档位买的读者。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>最低单价套餐</th><th class="r">月付 / 流量</th><th class="r">每 GB</th></tr></thead><tbody>
+      {value.map(({ b, x }) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{x.plan.name}</td><td class="r">{yen(x.plan.m)} / {x.plan.gb} GB</td><td class="r">¥{x.v.toFixed(3)}</td></tr>)}
+    </tbody></table></div>
+    <p class="muted"><strong>限制：</strong>低单价通常出现在大流量档，用不完的流量不结转；单价不反映线路质量。见 <a href="/value/">性价比专题</a>。</p>
+  </section>
+
+  <section class="section-card" id="bigtraffic">
+    <h2>大流量机场</h2>
+    <p><strong>标准：</strong>最高档每月流量 ≥ 1000 GB。共 {big.length} 家。<strong>适合：</strong>多设备家庭、大量下载或高码率视频的读者。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th class="r">最高档流量</th><th class="r">该档月付</th><th>设备说明</th></tr></thead><tbody>
+      {big.map((b) => { const p = [...b.plans].sort((a, z) => z.gb - a.gb)[0]; return <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td class="r">{p.gb} GB</td><td class="r">{yen(p.m)}</td><td>{b.devices}</td></tr>; })}
+    </tbody></table></div>
+    <p class="muted"><strong>限制：</strong>部分品牌写明所有设备共享同一份流量；大流量不等于大带宽。</p>
+  </section>
+
+  <section class="section-card" id="iepl">
+    <h2>IEPL 专线机场</h2>
+    <p><strong>标准：</strong>线路资料中写有 IEPL（品牌宣称，共 {iepl.length} 家）。<strong>说明：</strong>IEPL 指跨境以太网专线，用户无法从客户端直接核验，同一品牌也可能不同套餐用不同线路。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>线路写法</th><th class="r">入门月付</th></tr></thead><tbody>
+      {iepl.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{b.lineType}</td><td class="r">{yen(e(b).m)} / {e(b).gb} GB</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section class="section-card" id="iplc">
+    <h2>IPLC 专线机场</h2>
+    <p><strong>标准：</strong>线路资料中写有 IPLC（品牌宣称，共 {iplc.length} 家）。IPLC 与 IEPL 都属于专线说法，对普通读者差别有限，可先看价格和售后条件。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>线路写法</th><th class="r">入门月付</th></tr></thead><tbody>
+      {iplc.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{b.lineType}</td><td class="r">{yen(e(b).m)} / {e(b).gb} GB</td></tr>)}
+    </tbody></table></div>
+    <p class="muted">线路知识见 <a href="/network/">网络线路</a> 与 <a href="/wiki/line-types/">线路类型百科</a>。</p>
+  </section>
+
+  <section class="section-card" id="monthly">
+    <h2>月付机场</h2>
+    <p><strong>标准：</strong>入门月付 ≤ ¥25，且资料写明了退款或售后处理方式（不含“不支持退款”与未写明的品牌）。<strong>适合：</strong>第一次购买、想按月试用再决定的读者。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th class="r">入门月付</th><th>退款说明</th><th>试用</th></tr></thead><tbody>
+      {monthly.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td class="r">{yen(e(b).m)} / {e(b).gb} GB</td><td>{b.refund}</td><td>{b.trial}</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section class="section-card" id="yearly">
+    <h2>年付机场</h2>
+    <p><strong>标准：</strong>以入门档计算“年付比 12 个月月付节省的比例”，从高到低列出前 12 家。年付折合月价 = 年付 ÷ 12，只用于比较。<strong>适合：</strong>已经确认线路适合自己的读者。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>套餐</th><th class="r">月付 × 12</th><th class="r">年付</th><th class="r">折合月价</th><th class="r">节省</th></tr></thead><tbody>
+      {yearly.map(({ b, p, d }) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{p.name}</td><td class="r">¥{(p.m! * 12).toFixed(0)}</td><td class="r">{yen(p.y)}</td><td class="r">¥{(p.y! / 12).toFixed(2)}</td><td class="r">{Math.round(d! * 100)}%</td></tr>)}
+    </tbody></table></div>
+    <p class="muted"><strong>限制：</strong>年付一次付款金额高，退款条件多为个案处理；见 <a href="/risk/">风险观察</a>。</p>
+  </section>
+
+  <section class="section-card" id="clients">
+    <h2>客户端兼容机场</h2>
+    <p><strong>标准：</strong>资料写明支持 Clash 等第三方客户端，并列出至少 4 个系统平台（共 {clients.length} 家）。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>平台</th><th>订阅链接获取</th></tr></thead><tbody>
+      {clients.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{platformsOf(b).join('、')}</td><td>{b.subscription}</td></tr>)}
+    </tbody></table></div>
+    <p class="muted">客户端知识见 <a href="/clients/">客户端栏目</a>。</p>
+  </section>
+
+  <section class="section-card" id="ip">
+    <h2>原生 IP 相关</h2>
+    <p><strong>标准：</strong>只列出资料中对 IP 属性有明确宣称（原生、住宅、家宽、独享或专属 IP）的品牌，共 {ipBrands.length} 家。本站没有任何 IP 检测记录，<strong>不把这些品牌认定为“原生 IP 机场”</strong>。</p>
+    {ipBrands.length ? <div class="tw"><table><thead><tr><th>品牌</th><th>IP 宣称（品牌说明）</th></tr></thead><tbody>
+      {ipBrands.map((b) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{b.ipClaim}</td></tr>)}
+    </tbody></table></div> : <p>资料库中暂无明确的 IP 属性宣称。</p>}
+    <p class="muted">概念见 <a href="/ip/">IP 知识</a> 与 <a href="/wiki/ip-quality/">IP 质量百科</a>。</p>
+  </section>
+
+  <section class="section-card" id="multiyear">
+    <h2>多年付机场</h2>
+    <p><strong>标准：</strong>提供两年付或三年付价格的品牌（共 {multi.length} 家）。表中取该品牌第一档提供长周期价格的套餐。没有连续测试记录，本站不把任何品牌标为“高稳定性”。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>套餐</th><th class="r">两年付</th><th class="r">三年付</th><th class="r">三年折合月价</th></tr></thead><tbody>
+      {multi.map(({ b, p }) => <tr><td><a href={L(b)}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{p!.name}（{p!.gb} GB/月）</td><td class="r">{yen(p!.y2)}</td><td class="r">{yen(p!.y3)}</td><td class="r">{p!.y3 ? `¥${(p!.y3 / 36).toFixed(2)}` : '—'}</td></tr>)}
+    </tbody></table></div>
+    <p class="muted"><strong>限制：</strong>多年付预付金额最高、退款最难，适合在月付或年付确认满意之后再考虑。</p>
+  </section>
+</Base>

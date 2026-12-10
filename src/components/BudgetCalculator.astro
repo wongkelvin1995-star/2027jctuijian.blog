@@ -1,0 +1,57 @@
+---
+// 机场预算计算器：数据全部来自资料库周期套餐（不含限时价与优惠码）；排序只按总价，与推广佣金无关
+import { BRANDS_BY_ORDER, lineTags, platformsOf, clashOK } from '../data/brands';
+const PERIODS = [['m', 1, '月付'], ['q', 3, '季付'], ['h', 6, '半年付'], ['y', 12, '年付'], ['y2', 24, '两年付'], ['y3', 36, '三年付']] as const;
+const data = BRANDS_BY_ORDER.flatMap((b) => b.plans.filter((p) => !p.note?.includes('限时')).map((p) => ({
+  b: b.name, s: b.slug, n: p.name, gb: p.gb, note: p.note ?? '',
+  pr: PERIODS.filter(([k]) => p[k] !== undefined).map(([k, mo, label]) => [mo, p[k] as number, label]),
+  l: lineTags(b), c: [...platformsOf(b), clashOK(b) ? 'clash' : ''],
+})));
+const planCount = data.length;
+---
+<div class="calcwrap">
+  <form class="calc" data-calc onsubmit="return false">
+    <label>每月预算（元）<input type="number" name="budget" min="1" step="1" value="30" inputmode="numeric" /></label>
+    <label>预计使用月数<input type="number" name="months" min="1" max="36" step="1" value="12" inputmode="numeric" /></label>
+    <label>每月流量需求（GB）<input type="number" name="need" min="1" step="10" value="150" inputmode="numeric" /></label>
+    <label>购买周期<select name="period"><option value="0">不限（取最省）</option><option value="1">月付</option><option value="3">季付</option><option value="6">半年付</option><option value="12">年付</option><option value="24">两年付</option><option value="36">三年付</option></select></label>
+    <label>线路（品牌宣称）<select name="line"><option value="">不限</option><option>IEPL</option><option>IPLC</option><option>BGP</option></select></label>
+    <label>客户端<select name="client"><option value="">不限</option><option>Windows</option><option>macOS</option><option>iOS</option><option>Android</option><option>Linux</option><option value="clash">第三方（Clash 等）</option></select></label>
+  </form>
+  <div class="calc-out" data-out aria-live="polite">
+    <noscript><p class="empty">计算器需要启用 JavaScript；也可以直接查看 <a href="/pricing/">完整套餐价格表</a> 手动计算。</p></noscript>
+  </div>
+  <p class="muted" style="font-size:13px">口径：只计入 {planCount} 档周期套餐的标价，不含限时价、优惠码与一次性流量包；“总价”= 购买次数 × 周期价格，购买次数按使用月数向上取整，因此可能包含用不完的月份。“折合月价”= 周期价格 ÷ 周期月数；“每 GB”= 周期价格 ÷（周期月数 × 每月流量）。结果只按总价从低到高排列，推广佣金不参与计算。</p>
+</div>
+<script define:vars={{ data }}>
+  const root = document.querySelector('[data-calc]');
+  const out = document.querySelector('[data-out]');
+  const run = () => {
+    const f = new FormData(root);
+    const budget = Number(f.get('budget')) || 0, months = Math.max(1, Math.min(36, Number(f.get('months')) || 1)), need = Number(f.get('need')) || 0;
+    const period = Number(f.get('period')), line = f.get('line'), client = f.get('client');
+    const res = [];
+    for (const p of data) {
+      if (p.gb < need) continue;
+      if (line && !p.l.includes(line)) continue;
+      if (client && !p.c.includes(client)) continue;
+      let best = null;
+      for (const [mo, price, label] of p.pr) {
+        if (period && mo !== period) continue;
+        if (mo > months && period === 0 && mo !== 1) continue;
+        const times = Math.ceil(months / mo), total = times * price, eq = price / mo;
+        if (eq > budget) continue;
+        if (!best || total < best.total) best = { mo, price, label, times, total, eq, pgb: price / (mo * p.gb) };
+      }
+      if (best) res.push({ ...p, ...best });
+    }
+    res.sort((a, z) => a.total - z.total || a.pgb - z.pgb);
+    if (!res.length) { out.innerHTML = '<p class="empty">没有同时满足条件的套餐。可以提高预算、降低每月流量需求，或放宽线路 / 客户端条件。</p>'; return; }
+    const top = res.slice(0, 10);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    out.innerHTML = `<p>共 ${res.length} 档套餐符合条件，按 ${months} 个月总价从低到高显示前 ${top.length} 档：</p><div class="tw"><table><thead><tr><th>品牌 / 套餐</th><th class="r">每月流量</th><th>购买方式</th><th class="r">${months} 个月总价</th><th class="r">折合月价</th><th class="r">每 GB</th><th>备注</th></tr></thead><tbody>` +
+      top.map((r) => `<tr><td><a href="/brands/${r.s}/">${esc(r.b)}</a> · ${esc(r.n)}</td><td class="r">${r.gb} GB</td><td>${r.label} ¥${r.price} × ${r.times}</td><td class="r"><b>¥${r.total.toFixed(2).replace(/\.00$/, '')}</b></td><td class="r">¥${r.eq.toFixed(2)}</td><td class="r">¥${r.pgb.toFixed(3)}</td><td>${esc(r.note) || '—'}</td></tr>`).join('') + '</tbody></table></div>';
+  };
+  root.addEventListener('input', run);
+  run();
+</script>

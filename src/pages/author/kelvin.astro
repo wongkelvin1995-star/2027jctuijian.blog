@@ -1,0 +1,100 @@
+---
+// 作者编辑页（依据 Kelvin-Author-Profile.md v3.1.0 第 03.5、04、06 节；按本站主题改写）
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { SITE, PAGE_UPDATED, AUTHOR_PAGE_CREATED } from '../../data/site';
+import { BRANDS } from '../../data/brands';
+import { getPosts, getWiki, iso } from '../../lib/content';
+import { websiteNode } from '../../lib/schema';
+
+const posts = await getPosts();
+const wiki = await getWiki();
+const a = SITE.author;
+const U = SITE.url;
+const path = a.url;
+const title = '关于 Kelvin（凯文）｜2027机场推荐的作者与资料编辑';
+const desc = 'Kelvin（凯文）是一名机场网络编辑爱好者，在2027机场推荐整理机场品牌、套餐价格与线路资料。了解 Kelvin 的兴趣方向、分享初衷、资料核对方法、商业关系披露与联系方式。';
+const modified = PAGE_UPDATED[path];
+
+const person: Record<string, unknown> = {
+  '@type': 'Person', '@id': `${U}${path}#person`, name: a.name, alternateName: a.alternateName, url: `${U}${path}`,
+  description: a.bioShort, knowsAbout: a.knowsAbout,
+};
+if (a.avatar) person.image = U + a.avatar;
+
+const schema = [{
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'ProfilePage', '@id': `${U}${path}#profilepage`, url: `${U}${path}`, name: title, description: desc, inLanguage: 'zh-CN',
+      dateCreated: iso(AUTHOR_PAGE_CREATED), dateModified: iso(modified),
+      isPartOf: { '@id': `${U}/#website` }, mainEntity: { '@id': `${U}${path}#person` } },
+    person,
+    websiteNode(),
+  ],
+}];
+---
+<Base title={title} description={desc} path={path} ogType="profile" schema={schema} ogImage={a.avatar ?? undefined}
+  crumbs={[{ name: `作者：${a.display}`, href: path }]}>
+  <article class="author-page">
+    <header class="author-head">
+      {a.avatar && <img src={a.avatar} alt={a.avatarAlt} width="160" height="160" />}
+      <div>
+        <h1>Kelvin（凯文）· 机场网络编辑爱好者</h1>
+        <p class="byline"><span>本页创建：<time datetime={iso(AUTHOR_PAGE_CREATED)}>2026年12月9日</time></span><span>最后更新：<time datetime={iso(modified)}>2026年12月10日</time></span></p>
+      </div>
+    </header>
+
+    <p>你好，我是 Kelvin，中文名凯文，一名机场网络编辑爱好者。2027机场推荐是我为 2027 年度整理机场资料的地方，我在这里既是作者，也是内容编辑：文章由我撰写，品牌档案和数据表由我整理、核对与更新。</p>
+
+    <h2>我感兴趣的方向</h2>
+    <p>我关注机场服务、网络加速技术和互联网连接体验。比起直接给出“哪家最好”的答案，我更喜欢做内容编辑这件事：把散落在官网、客服回复和测速截图里的零碎信息，整理成一张能横向对照、读得明白的表。</p>
+
+    <h2>为什么分享</h2>
+    <p>初衷很简单：把我了解到的网络知识整理清楚，帮助你看懂不同网络服务的特点、使用条件和选择方法，从而在付款之前心里有数，获得更好的使用体验和选择。</p>
+
+    <h2>这里写些什么</h2>
+    <p>本站以“年度资料整理”为主线，内容分成三类：</p>
+    <ul>
+      <li><strong>品牌档案</strong>：目前为 {BRANDS.length} 个品牌建立了档案，逐项列出全部套餐价格、流量规则、节点地区、线路与协议、客户端、客服与退款条款，并给每一项标注资料状态。</li>
+      <li><strong>对照与计算</strong>：把价格统一换算成每 GB 单价和年付折合月价，把节点数量、线路类型和售后条件放进同一张表，方便按自己的条件筛选。</li>
+      <li><strong>知识解释</strong>：{wiki.length} 篇知识百科和多篇研究文章，解释 IEPL 与 IPLC、流量倍率、原生 IP、延迟与带宽这类概念，以及测速截图应该怎么读。</li>
+    </ul>
+    <p>我会尽量讲清原理和取舍，而不是只给一个结论；每个品牌适合谁、不适合谁，也会一起写出来。</p>
+
+    <h2>我怎样写内容</h2>
+    <ul>
+      <li><strong>内容真实</strong>：不编造数据、评价和经历。没有做过的测试，不会写成测试结论。</li>
+      <li><strong>来源清楚</strong>：写明资料来自哪里、是什么时候的资料。服务商自己的说法，会注明是对方的说法。</li>
+      <li><strong>关系透明</strong>：涉及商业合作或推广的内容，会单独、如实地说明（见下方“商业关系披露”）。</li>
+      <li><strong>为读者而写</strong>：先回答读者真正想问的问题，再考虑搜索引擎。</li>
+    </ul>
+
+    <h2>资料怎样核对</h2>
+    <p>品牌名称、官网入口、套餐价格、流量额度、节点地区、线路类型、客户端、退款政策等信息，我会对照原始资料逐项核对后再写。核对不了的标明“待核实”；同一品牌的不同资料互相矛盾时，我不替品牌挑一个说法，而是把矛盾原样写在档案的“资料冲突”一节。价格和线路会变，所以每份档案都注明资料时间，具体规则见 <a href="/sources/">资料来源与状态说明</a>。</p>
+
+    <h2>关于推荐与评分</h2>
+    <p>推荐会写明依据，也会写明不适合哪些人。评分只依据可验证的资料，满分 100 分，分为网络稳定性、节点及线路质量、套餐性价比、客户端兼容性、服务可靠性、客服与售后、信息透明度七个维度。目前我还没有做系统的测试，所以暂不给任何品牌打总分，全站统一显示“暂无测试评分”。排行页上的顺序是单独标注的“编辑推荐顺序”，不是测试排名。详见 <a href="/methodology/">评估方法</a>。</p>
+
+    <h2>发布前的检查</h2>
+    <p>每篇文章发布前，我会检查标题与正文是否一致、发布与更新时间是否真实、资料来源是否齐全，以及该披露的关系是否已经披露。网站每次更新后还会运行一遍自动检查，确认没有失效链接和不当措辞。只有事实、数据、价格或结论变化时，我才更新文章的“最后更新”时间。</p>
+
+    <h2>长期目标</h2>
+    <p>我希望把这件事长期做下去：持续分享网络知识，保持内容真实，让“Kelvin（凯文）”成为你可以信任的来源。</p>
+
+    <section id="disclosure" class="disclosure-block">
+      <h2>商业关系披露</h2>
+      <p>本站的品牌链接含推广参数，读者通过链接注册或购买时，本站可能获得佣金；推荐、排行与对比类页面会在推荐区域旁说明这层关系。编辑推荐顺序由站长提供，与资料综合分分开标注；佣金不影响价格计算与评分规则，对所有品牌一视同仁。</p>
+      <p>站内其他品牌的链接含推广参数，你通过这些链接注册或购买时，本站可能获得返利；与其他品牌的推广或合作关系，会在相关页面中单独说明。推广链接均标注 <code>rel="sponsored nofollow noopener noreferrer"</code>。详见 <a href="/affiliate-disclosure/">推广与利益披露</a>。</p>
+    </section>
+
+    <h2>发现错误怎么办</h2>
+    <p>如果你发现文章中的信息有误或已经过期，请来信告诉我，或按 <a href="/corrections/">内容纠错</a> 页面的说明提交。我会先核实，确认后更正，并如实更新文章的修改时间。</p>
+
+    <h2>联系我</h2>
+    <p>邮箱：<a href={`mailto:${a.email}`}>{a.email}</a></p>
+
+    <h2>Kelvin 的文章</h2>
+    <PostList posts={posts} />
+    <p>另有 <a href="/wiki/">{wiki.length} 篇知识百科</a> 与 <a href="/brands/">{BRANDS.length} 份品牌档案</a> 由 Kelvin 整理编辑。</p>
+  </article>
+</Base>

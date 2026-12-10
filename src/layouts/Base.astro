@@ -1,0 +1,116 @@
+---
+import '../styles/global.css';
+import { SITE, NAV, TOP_LINKS } from '../data/site';
+import { BRAND_COUNT } from '../data/brands';
+import Sidebar from '../components/Sidebar.astro';
+import { cnDate } from '../lib/content';
+
+interface Crumb { name: string; href: string }
+interface Props {
+  title: string; // 完整 <title>
+  description: string;
+  path: string; // 以 / 开头并以 / 结尾
+  ogType?: 'website' | 'article' | 'profile';
+  schema?: object[];
+  crumbs?: Crumb[];
+  noindex?: boolean;
+  /** true：右侧显示研究导航；false：全宽。传入 aside 插槽时优先使用插槽内容 */
+  sidebar?: boolean;
+  published?: string;
+  modified?: string;
+  ogImage?: string;
+}
+const { title, description, path, ogType = 'website', schema = [], crumbs = [], noindex = false, sidebar = true, published, modified, ogImage } = Astro.props;
+const canonical = SITE.url + path;
+const current = Astro.url.pathname;
+const hasAsideSlot = Astro.slots.has('aside');
+const showAside = hasAsideSlot || sidebar;
+const allCrumbs = crumbs.length ? [{ name: '首页', href: '/' }, ...crumbs] : [];
+const crumbSchema = allCrumbs.length
+  ? [{
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: allCrumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: SITE.url + c.href })),
+    }]
+  : [];
+const jsonld = [...schema, ...crumbSchema];
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="author" content={SITE.author.display} />
+  <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow'} />
+  {!noindex && <link rel="canonical" href={canonical} />}
+  <meta name="theme-color" content="#124C43" />
+  <meta property="og:type" content={ogType} />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:site_name" content={SITE.name} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  {ogImage && <meta property="og:image" content={SITE.url + ogImage} />}
+  {ogType === 'article' && published && <meta property="article:published_time" content={`${published}T00:00:00+08:00`} />}
+  {ogType === 'article' && modified && <meta property="article:modified_time" content={`${modified}T00:00:00+08:00`} />}
+  {ogType === 'article' && <meta property="article:author" content={SITE.url + SITE.author.url} />}
+  {ogType === 'profile' && <meta property="profile:username" content="kelvin" />}
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="sitemap" href="/sitemap.xml" />
+  {jsonld.map((s) => <script type="application/ld+json" set:html={JSON.stringify(s)} />)}
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <div class="topbar"><div class="container">
+    <nav aria-label="辅助导航">{TOP_LINKS.map((l) => <a href={l.href}>{l.label}</a>)}</nav>
+    <span><span class="yr">ANNUAL 2027</span> · 资料基线 {cnDate(SITE.dataSnapshot)} · 最近更新 {cnDate(SITE.lastUpdated)}</span>
+  </div></div>
+  <header class="siteheader"><div class="container">
+    <a class="brandmark" href="/" aria-label="2027机场推荐 首页">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#124C43"/><path d="M9 24.5 18 9l9 15.5" fill="none" stroke="#C5A46D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="24.5" r="2.6" fill="#fff"/></svg>
+      <span>2027机场推荐<small>年度机场品牌资料与选购研究</small></span>
+    </a>
+    <nav class="mainnav" aria-label="主导航">
+      <ul>{NAV.map((n) => <li><a href={n.href} aria-current={(n.href === '/' ? current === '/' : current.startsWith(n.href)) ? 'page' : undefined}>{n.label}</a></li>)}</ul>
+    </nav>
+    <form class="search" action="/search/" method="get" role="search">
+      <label for="q" class="skip">搜索文章与品牌</label>
+      <input id="q" name="q" type="search" placeholder="搜索品牌、文章…" />
+      <button type="submit">搜索</button>
+    </form>
+  </div></header>
+  <div class="notice"><div class="container"><strong>年度说明：</strong>2027 年度研究于 2026 年 12 月启动，现收录 {BRAND_COUNT} 家机场品牌。价格与测速资料保留原始采集日期，均由品牌方或站长提供；作者本人的测试记录尚未开始，所有品牌“暂无测试评分”。</div></div>
+  <div class="container">
+    {allCrumbs.length > 0 && (
+      <nav class="crumbs" aria-label="面包屑"><ol>
+        {allCrumbs.map((c, i) => <li>{i === allCrumbs.length - 1 ? <span aria-current="page">{c.name}</span> : <a href={c.href}>{c.name}</a>}</li>)}
+      </ol></nav>
+    )}
+    <div class:list={['layout', { 'has-aside': showAside }]}>
+      <main id="main" class="content"><slot /></main>
+      {showAside && <aside class="aside" aria-label="侧栏">{hasAsideSlot ? <div class="sticky"><slot name="aside" /></div> : <Sidebar />}</aside>}
+    </div>
+  </div>
+  <footer class="footer"><div class="container">
+    <div class="fcols">
+      <div>
+        <h2>2027机场推荐</h2>
+        <p>{SITE.tagline}。编辑：<a href="/author/kelvin/">Kelvin（凯文）</a>。</p>
+        <p>披露：站内品牌链接含推广参数，读者通过链接购买时本站可能获得佣金。详见 <a href="/affiliate-disclosure/">推广与利益披露</a>。</p>
+      </div>
+      <div><h2>年度研究</h2><ul>
+        <li><a href="/brands/">{BRAND_COUNT} 家机场品牌</a></li><li><a href="/ranking/">机场排行榜</a></li><li><a href="/buyers/">选购决策中心</a></li><li><a href="/pricing/">套餐价格</a></li><li><a href="/annual/">2027 年度档案</a></li></ul></div>
+      <div><h2>知识与测速</h2><ul>
+        <li><a href="/speedtest/">节点测速档案</a></li><li><a href="/network/">网络线路</a></li><li><a href="/clients/">客户端知识</a></li><li><a href="/wiki/">知识百科</a></li><li><a href="/faq/">常见问题</a></li></ul></div>
+      <div><h2>编辑规范</h2><ul>
+        <li><a href="/editorial-policy/">编辑规范</a></li><li><a href="/methodology/">评估方法</a></li><li><a href="/sources/">资料来源</a></li><li><a href="/corrections/">内容纠错</a></li><li><a href="/updates/">更新记录</a></li></ul></div>
+      <div><h2>关于</h2><ul>
+        <li><a href="/about/">关于本站</a></li><li><a href="/author/kelvin/">作者 Kelvin（凯文）</a></li><li><a href="/contact/">联系我们</a></li><li><a href="/privacy/">隐私说明</a></li><li><a href="/affiliate-disclosure/">推广与利益披露</a></li></ul></div>
+    </div>
+    <p class="fine">本站内容仅供资料参考，不承诺任何服务的速度、可用性或解锁效果；请遵守所在地法律法规与服务条款。© 2026 {SITE.name}（{SITE.host}）</p>
+  </div></footer>
+</body>
+</html>

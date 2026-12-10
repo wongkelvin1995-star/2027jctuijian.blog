@@ -1,0 +1,18 @@
+---
+import { CATEGORY_MAP } from '../data/site';
+import { postUrl, cnDate, type Post } from '../lib/content';
+interface Props { posts: Post[] }
+const { posts } = Astro.props;
+---
+<ul class="postlist">
+  {posts.map((p) => (
+    <li>
+      <h3><a href={postUrl(p)}>{p.data.title}</a></h3>
+      <div class="meta">
+        {cnDate(p.data.publishedAt)} · 作者：<a href="/author/kelvin/" rel="author">Kelvin（凯文）</a> · 分类：<a href={`/${p.data.category}/`}>{CATEGORY_MAP[p.data.category]?.name}</a>
+        {p.data.updatedAt !== p.data.publishedAt && <> · 更新于 {cnDate(p.data.updatedAt)}</>}
+      </div>
+      <p>{p.data.summary}</p>
+    </li>
+  ))}
+</ul>

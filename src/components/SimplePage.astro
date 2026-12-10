@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, PAGE_UPDATED } from '../data/site';
+import { cnDate } from '../lib/content';
+interface Props { seoTitle: string; h1: string; description: string; path: string; name: string; updated?: string }
+const { seoTitle, h1, description, path, name } = Astro.props;
+const updated = Astro.props.updated ?? PAGE_UPDATED[path] ?? SITE.launchDate;
+---
+<Base title={`${seoTitle} - ${SITE.name}`} description={description} path={path} crumbs={[{ name, href: path }]}>
+  <article>
+    <h1 class="entry-title">{h1}</h1>
+    <p class="byline"><span>负责人：<a href={SITE.author.url} rel="author">{SITE.author.display}</a></span><span>最后更新：<time datetime={`${updated}T00:00:00+08:00`}>{cnDate(updated)}</time></span></p>
+    <div class="entry"><slot /></div>
+  </article>
+</Base>

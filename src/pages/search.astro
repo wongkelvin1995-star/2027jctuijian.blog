@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+---
+<Base title={`站内搜索 - ${SITE.name}`} description="在2027机场推荐站内搜索文章、品牌档案与知识百科。" path="/search/" noindex crumbs={[{ name: '站内搜索', href: '/search/' }]}>
+  <h1>站内搜索</h1>
+  <p id="status">请输入关键词，例如“IPLC”“退款”“灵动云”。</p>
+  <ul class="postlist" id="results"></ul>
+  <noscript><p>搜索需要启用 JavaScript。你也可以通过 <a href="/brands/">品牌目录</a>、<a href="/wiki/">知识百科</a> 与 <a href="/archive/2026/12/">文章归档</a> 浏览全部内容。</p></noscript>
+  <script is:inline>
+    (function () {
+      var q = (new URLSearchParams(location.search).get('q') || '').trim();
+      var box = document.getElementById('q'); if (box) box.value = q;
+      if (!q) return;
+      var st = document.getElementById('status'), ul = document.getElementById('results');
+      fetch('/search-index.json').then(function (r) { return r.json(); }).then(function (items) {
+        var terms = q.toLowerCase().split(/\s+/);
+        var hits = items.filter(function (it) { var s = (it.t + ' ' + it.d).toLowerCase(); return terms.every(function (t) { return s.indexOf(t) > -1; }); });
+        st.textContent = '“' + q + '”共找到 ' + hits.length + ' 条结果。';
+        hits.forEach(function (it) {
+          var li = document.createElement('li'), h = document.createElement('h3'), a = document.createElement('a'), p = document.createElement('p');
+          a.href = it.u; a.textContent = it.t; h.appendChild(a); p.textContent = '[' + it.k + '] ' + it.d;
+          li.appendChild(h); li.appendChild(p); ul.appendChild(li);
+        });
+      }).catch(function () { st.textContent = '搜索索引加载失败，请稍后再试。'; });
+    })();
+  </script>
+</Base>

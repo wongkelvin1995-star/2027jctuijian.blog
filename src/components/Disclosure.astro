@@ -1,0 +1,12 @@
+---
+// 商业关系披露（Kelvin-Author-Profile.md 07.4），独立成块，不混入作者简介
+interface Props { mode?: 'full' | 'self' | 'compete' }
+const { mode = 'full' } = Astro.props;
+---
+<div class="disclosure" role="note">
+  <strong>披露：</strong>
+  {mode === 'self' && <>本页包含推广链接，你通过这些链接注册或购买时，本站可能获得佣金；价格计算与资料对比不因佣金调整。</>}
+  {mode === 'compete' && <>本文提到的品牌档案页含推广链接，读者通过这些链接注册或购买时，本站可能获得佣金。</>}
+  {mode === 'full' && <>本页包含推广链接，你通过这些链接注册或购买时，本站可能获得佣金；价格计算与资料对比不因佣金调整。</>}
+  <a href="/author/kelvin/#disclosure">查看披露说明</a>
+</div>

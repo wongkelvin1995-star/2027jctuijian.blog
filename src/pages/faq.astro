@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import Disclosure from '../components/Disclosure.astro';
+import { SITE } from '../data/site';
+import faq from '../data/faq.json';
+import { faqSchema } from '../lib/schema';
+type F = { id: string; category: string; q: string; a: string; link?: string };
+const items = faq as F[];
+const cats = [...new Set(items.map((f) => f.category))];
+const anchor = (c: string) => items.find((f) => f.category === c)!.id.split('-')[0];
+---
+<Base title={`机场常见问题FAQ：58个问题与解答 - ${SITE.name}`}
+  description="机场常见问题解答：机场基础知识、品牌推荐与评测、套餐价格、节点线路、测速稳定性、IP质量、客户端设备、售后风险与2027年度更新，共9类58个问题。"
+  path="/faq/" crumbs={[{ name: '常见问题', href: '/faq/' }]} schema={[faqSchema(items)]}>
+  <h1>机场常见问题｜58 个问题与解答</h1>
+  <Disclosure mode="full" />
+  <p>本页按 9 个分类整理读者常问的问题。品牌相关答案以资料库（2026-12-09，品牌方提供）为准，实际政策以官网为准。</p>
+  <div class="box"><h2 class="bt">分类目录</h2><div class="bc"><ul>
+    {cats.map((c) => <li><a href={`#${anchor(c)}`}>{c}</a>（{items.filter((f) => f.category === c).length}）</li>)}
+  </ul></div></div>
+  {cats.map((c) => (
+    <section id={anchor(c)}>
+      <h2>{c}</h2>
+      <dl class="faq">{items.filter((f) => f.category === c).map((f) => <><dt id={f.id}>{f.q}</dt><dd>{f.a}{f.link && <> <a href={f.link}>延伸阅读 »</a></>}</dd></>)}</dl>
+    </section>
+  ))}
+</Base>

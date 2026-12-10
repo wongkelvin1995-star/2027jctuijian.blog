@@ -1,0 +1,40 @@
+---
+// 研究导航侧栏：作者、选购入口、重点品牌、最新文章与编辑标准（不再使用固定排行榜式侧栏）
+import { FEATURED, BRAND_COUNT, logoOf } from '../data/brands';
+import { SITE } from '../data/site';
+import { getPosts, postUrl } from '../lib/content';
+const latest = (await getPosts()).slice(0, 5);
+---
+<div class="sidebar">
+  <section class="box author-sidebar" aria-label="关于作者"><h2 class="bt">编辑</h2><div class="bc">
+    {SITE.author.avatar && <a href={SITE.author.url} rel="author"><img src={SITE.author.avatar} alt={SITE.author.avatarAlt} width="72" height="72" loading="lazy" /></a>}
+    <p class="author-sidebar__name"><a href={SITE.author.url} rel="author">{SITE.author.display}</a></p>
+    <p class="author-sidebar__identity">{SITE.author.identity}</p>
+    <p class="author-sidebar__bio">{SITE.author.bioSidebar}</p>
+    <p class="author-sidebar__disclosure">{SITE.author.disclosureLine}<a href={`${SITE.author.url}#disclosure`}>查看披露说明</a></p>
+  </div></section>
+
+  <section class="box"><h2 class="bt">选购入口</h2><div class="bc"><ul>
+    <li><a href="/brands/">{BRAND_COUNT} 家品牌大全</a></li>
+    <li><a href="/buyers/">选购决策中心</a></li>
+    <li><a href="/#calculator">预算计算器</a></li>
+    <li><a href="/pricing/">完整套餐价格表</a></li>
+    <li><a href="/annual/">2027 年度档案</a></li>
+  </ul></div></section>
+
+  <section class="box"><h2 class="bt">重点品牌</h2><div class="bc">
+    <p class="muted" style="font-size:12.5px;margin:0 0 6px">站长提供的编辑推荐顺序，非测速排名。</p>
+    <ol style="margin:0;padding-left:20px">{FEATURED.slice(0, 8).map((b) => <li><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <small class="muted">（作者 Kelvin 运营）</small>}</li>)}</ol>
+  </div></section>
+
+  <section class="box"><h2 class="bt">最新文章</h2><div class="bc"><ul>
+    {latest.map((p) => <li><a href={postUrl(p)}>{p.data.title}</a></li>)}
+  </ul></div></section>
+
+  <section class="box"><h2 class="bt">编辑标准</h2><div class="bc"><ul>
+    <li><a href="/editorial-policy/">编辑规范</a></li>
+    <li><a href="/methodology/">评估方法与资料完整度</a></li>
+    <li><a href="/sources/">资料来源</a></li>
+    <li><a href="/affiliate-disclosure/">推广与利益披露</a></li>
+  </ul></div></section>
+</div>

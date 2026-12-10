@@ -1,0 +1,61 @@
+---
+import SelfNote from '../../components/SelfNote.astro';
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import AuthorCard from '../../components/AuthorCard.astro';
+import { CATEGORY_MAP, SITE } from '../../data/site';
+import { brandBySlug } from '../../data/brands';
+import { getPosts, postUrl, cnDate, iso, type Post } from '../../lib/content';
+import { articleGraph, faqSchema } from '../../lib/schema';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((p) => ({ params: { category: p.data.category, slug: p.id }, props: { post: p, all: posts } }));
+}
+const { post, all } = Astro.props as { post: Post; all: Post[] };
+const d = post.data;
+const cat = CATEGORY_MAP[d.category];
+const path = postUrl(post);
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2);
+const brands = d.brands.map(brandBySlug).filter(Boolean);
+const mode = d.brands.includes('lingdongyun') ? 'full' : brands.length ? 'compete' : null;
+const related = [
+  ...all.filter((p) => p.id !== post.id && p.data.category === d.category),
+  ...all.filter((p) => p.id !== post.id && p.data.category !== d.category && p.data.brands.some((b) => d.brands.includes(b))),
+].slice(0, 5);
+const schema: object[] = [articleGraph({ path, headline: d.title, description: d.description, published: d.publishedAt, modified: d.updatedAt }), ...(d.faq.length ? [faqSchema(d.faq)] : [])];
+---
+<Base title={`${d.seoTitle} - ${SITE.name}`} description={d.description} path={path} ogType="article" schema={schema}
+  published={d.publishedAt} modified={d.updatedAt} crumbs={[{ name: cat.name, href: `/${d.category}/` }, { name: d.title, href: path }]}>
+  <Fragment slot="aside">
+    {toc.length > 0 && <nav class="toc" aria-label="文章目录"><h2>文章目录</h2><ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol></nav>}
+    <div class="box" style="margin-top:14px"><div class="bc" style="padding-top:14px"><p style="margin:0 0 6px"><strong>选购工具</strong></p><ul><li><a href="/brands/">品牌大全</a></li><li><a href="/buyers/">选购决策中心</a></li><li><a href="/#calculator">预算计算器</a></li></ul></div></div>
+  </Fragment>
+  <article class="article-shell">
+    <header>
+      <h1 class="entry-title">{d.title}</h1>
+      <p class="byline">
+        <span>作者：<a href="/author/kelvin/" rel="author">Kelvin（凯文）</a></span>
+        <span>发布时间：<time datetime={iso(d.publishedAt)}>{cnDate(d.publishedAt)}</time></span>
+        <span>最后更新：<time datetime={iso(d.updatedAt)}>{cnDate(d.updatedAt)}</time></span>
+        <span>分类：<a href={`/${d.category}/`}>{cat.name}</a></span>
+      </p>
+    </header>
+    {mode && <Disclosure mode={mode as 'full' | 'compete'} />}
+    <p class="info"><strong>摘要：</strong>{d.summary}</p>
+    {toc.length > 0 && <details class="toc-mobile"><summary>文章目录</summary><ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol></details>}
+    <div class="entry"><Content /></div>
+    {brands.length > 0 && (
+      <section><h2>文中涉及的品牌档案</h2><p>{brands.map((b, i) => <>{i > 0 && '、'}<a href={`/brands/${b!.slug}/`}>{b!.name}</a>{b!.selfOwned && <SelfNote />}</>)}</p></section>
+    )}
+    {d.faq.length > 0 && (
+      <section><h2>相关问题</h2>{d.faq.map((f) => <details class="qa" open><summary>{f.q}</summary><p>{f.a}</p></details>)}</section>
+    )}
+    {related.length > 0 && (
+      <section><h2>相关文章</h2><ul>{related.map((p) => <li><a href={postUrl(p)}>{p.data.title}</a></li>)}</ul></section>
+    )}
+    <AuthorCard />
+  </article>
+</Base>

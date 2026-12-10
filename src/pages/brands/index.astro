@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import BrandDirectory from '../../components/BrandDirectory.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import SelfNote from '../../components/SelfNote.astro';
+import { SITE } from '../../data/site';
+import { BRANDS_BY_ORDER, BRAND_COUNT, entryPlan, minYearly, maxGB, lineTags, completeness, yen } from '../../data/brands';
+import { itemList } from '../../lib/schema';
+
+const title = `2027机场品牌大全：${BRAND_COUNT}家机场品牌档案与价格目录`;
+const description = `2027机场品牌大全：收录${BRAND_COUNT}家机场品牌的完整资料档案，可按月付、年付、每GB成本、线路、客户端与节点地区筛选，每家都附套餐价格表、售后政策与资料来源。`;
+const schema = [itemList(`2027机场品牌大全（${BRAND_COUNT}家，按编辑推荐顺序）`, BRANDS_BY_ORDER.map((b) => ({ name: b.name, url: `/brands/${b.slug}/` })))];
+---
+<Base title={`${title} - ${SITE.name}`} description={description} path="/brands/" crumbs={[{ name: '品牌大全', href: '/brands/' }]} schema={schema} sidebar={false}>
+  <h1>2027机场品牌大全｜{BRAND_COUNT} 家机场品牌档案</h1>
+  <p>本目录收录资料库（2026-12-09 版本）中的全部 {BRAND_COUNT} 家机场品牌。第 1–16 号于 2026-12-09 建档，第 17–34 号于 2026-12-10 补建完整档案；每份档案都按同一结构整理套餐价格、每 GB 成本、节点地区、客户端条件、售后政策与资料来源。资料多少因品牌而异，缺失的字段直接标为“暂无资料”，不做补写。</p>
+  <Disclosure mode="full" />
+  <section class="module" style="margin-top:20px">
+    <h2>{BRAND_COUNT} 家品牌价值卡片：筛选与排序</h2>
+    <BrandDirectory id="directory" full />
+  </section>
+  <section class="module">
+    <h2>资料总表</h2>
+    <p class="lead">顺序为站长提供的编辑推荐顺序，不是测速排名。“资料完整度”只衡量资料库写了多少、能否核对，不是网络性能评分，算法见 <a href="/methodology/#completeness">评估方法</a>。</p>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>品牌</th><th>线路（宣称）</th><th class="r">节点</th><th class="r">最低月付</th><th class="r">最低年付</th><th class="r">最高流量</th><th class="r">资料完整度</th></tr></thead>
+      <tbody>{BRANDS_BY_ORDER.map((b) => { const e = entryPlan(b); const y = minYearly(b); return (
+        <tr><td>{b.order}</td><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{lineTags(b).join(' / ')}</td><td class="r">{b.nodeTotal}</td><td class="r">{yen(e.m)} / {e.gb} GB</td><td class="r">{y ? yen(y.price) : '—'}</td><td class="r">{maxGB(b)} GB</td><td class="r">{completeness(b).total}</td></tr>
+      ); })}</tbody>
+    </table></div>
+  </section>
+</Base>

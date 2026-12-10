@@ -1,0 +1,44 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import AuthorCard from '../../components/AuthorCard.astro';
+import Disclosure from '../../components/Disclosure.astro';
+import { SITE } from '../../data/site';
+import { getWiki, wikiUrl, cnDate, iso, type Wiki } from '../../lib/content';
+import { articleGraph } from '../../lib/schema';
+
+export async function getStaticPaths() {
+  const all = await getWiki();
+  return all.map((w) => ({ params: { slug: w.id }, props: { w, all } }));
+}
+const { w, all } = Astro.props as { w: Wiki; all: Wiki[] };
+const d = w.data;
+const path = wikiUrl(w);
+const { Content, headings } = await render(w);
+const toc = headings.filter((h) => h.depth === 2);
+const related = d.related.map((r) => all.find((x) => x.id === r)).filter(Boolean) as Wiki[];
+const idx = all.findIndex((x) => x.id === w.id);
+const prev = all[idx - 1];
+const next = all[idx + 1];
+const mentionsSelf = (w.body ?? '').includes('灵动云');
+---
+<Base title={`${d.seoTitle} - ${SITE.name}`} description={d.description} path={path} ogType="article" published={d.publishedAt} modified={d.updatedAt}
+  schema={[articleGraph({ path, headline: d.title, description: d.description, published: d.publishedAt, modified: d.updatedAt })]}
+  crumbs={[{ name: '知识百科', href: '/wiki/' }, { name: d.title, href: path }]}>
+  <Fragment slot="aside">
+    {toc.length > 0 && <nav class="toc" aria-label="条目目录"><h2>条目目录</h2><ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol></nav>}
+  </Fragment>
+  <article class="article-shell">
+    <h1 class="entry-title">{d.title}</h1>
+    <p class="byline"><span>作者：<a href="/author/kelvin/" rel="author">Kelvin（凯文）</a></span><span>发布时间：<time datetime={iso(d.publishedAt)}>{cnDate(d.publishedAt)}</time></span><span>最后更新：<time datetime={iso(d.updatedAt)}>{cnDate(d.updatedAt)}</time></span><span>百科条目 {d.order}/12</span></p>
+    {mentionsSelf && <Disclosure mode="compete" />}
+    <div class="entry"><Content /></div>
+    {related.length > 0 && <section><h2>相关百科条目</h2><ul>{related.map((r) => <li><a href={wikiUrl(r)}>{r.data.title}</a></li>)}</ul></section>}
+    <nav class="pager" aria-label="百科翻页">
+      {prev && <a href={wikiUrl(prev)}>« {prev.data.title}</a>}
+      <a href="/wiki/">百科目录</a>
+      {next && <a href={wikiUrl(next)}>{next.data.title} »</a>}
+    </nav>
+    <AuthorCard />
+  </article>
+</Base>

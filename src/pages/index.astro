@@ -1,0 +1,288 @@
+﻿---
+import Base from '../layouts/Base.astro';
+import BrandCard from '../components/BrandCard.astro';
+import BrandDirectory from '../components/BrandDirectory.astro';
+import BudgetCalculator from '../components/BudgetCalculator.astro';
+import SelfNote from '../components/SelfNote.astro';
+import { SITE } from '../data/site';
+import {
+  BRANDS, BRANDS_BY_ORDER, BRAND_COUNT, FEATURED, LATENCY_IMAGES, FIRST_LISTED,
+  entryPlan, minYearly, yearlyPackInfo, maxGB, entryPerGB, bestMonthlyPerGB, lineTags, platformsOf, clashOK, historyOf, logoOf, logoAlt, yen,
+} from '../data/brands';
+import faq from '../data/faq.json';
+import { getPosts, postUrl, cnDate } from '../lib/content';
+import { websiteNode, orgNode, personNode, itemList } from '../lib/schema';
+
+const posts = await getPosts();
+const planCount = BRANDS.reduce((s, b) => s + b.plans.length, 0);
+const packCount = BRANDS.reduce((s, b) => s + b.packs.length, 0);
+const totalNodes = BRANDS.reduce((s, b) => s + b.nodeTotal, 0);
+const testCount = BRANDS.reduce((s, b) => s + b.tests.length, 0) + LATENCY_IMAGES.length;
+const minM = Math.min(...BRANDS.map((b) => entryPlan(b).m!));
+const iepl = BRANDS_BY_ORDER.filter((b) => lineTags(b).includes('IEPL'));
+const iplc = BRANDS_BY_ORDER.filter((b) => lineTags(b).includes('IPLC'));
+const cheap = [...BRANDS].sort((a, z) => entryPlan(a).m! - entryPlan(z).m! || a.order - z.order).slice(0, 8);
+const value = [...BRANDS].map((b) => ({ b, x: bestMonthlyPerGB(b) })).sort((a, z) => a.x.v - z.x.v).slice(0, 8);
+const big = [...BRANDS].filter((b) => maxGB(b) >= 1000).sort((a, z) => maxGB(z) - maxGB(a) || a.order - z.order);
+const REG = ['香港', '台湾', '日本', '新加坡', '美国'];
+const regionStat = REG.map((r) => {
+  const hit = BRANDS.filter((b) => b.regions.some((x) => x.name.includes(r)));
+  return { r, brands: hit.length, nodes: hit.reduce((s, b) => s + (b.regions.find((x) => x.name.includes(r))?.count ?? 0), 0) };
+});
+const noRegionDetail = BRANDS.filter((b) => b.regions.length === 0).length;
+const changes = BRANDS_BY_ORDER.flatMap((b) => historyOf(b).filter((h) => h.date > FIRST_LISTED).map((h) => ({ b, h })));
+const missing = (s: string) => /暂无资料|资料未列出|未注明|未列出/.test(s);
+const noTrial = BRANDS.filter((b) => /无免费试用|不提供试用|无试用/.test(b.trial)).length;
+const noRefundInfo = BRANDS.filter((b) => missing(b.refund)).length;
+const noRefund = BRANDS.filter((b) => /不支持退款/.test(b.refund)).length;
+const subByCS = BRANDS.filter((b) => /客服/.test(b.subscription)).length;
+const recFaq = faq.filter((f) => f.category === '2027机场推荐').slice(0, 3).concat(faq.filter((f) => f.category === '价格与套餐').slice(0, 1), faq.filter((f) => f.category === '购买风险与注意事项').slice(0, 2));
+const homeFaq = recFaq.length >= 4 ? recFaq : faq.slice(0, 6);
+const F = Object.fromEntries(FEATURED.map((b) => [b.slug, b]));
+const L = (s: string) => `/brands/${s}/`;
+const ent = (s: string) => { const p = entryPlan(F[s]); return `¥${p.m}/月`; };
+const entGB = (s: string) => entryPlan(F[s]).gb;
+const yp = (s: string) => yearlyPackInfo(F[s])!;
+const cheapestRegular = [...BRANDS].sort((a, z) => entryPlan(a).m! - entryPlan(z).m!)[0];
+const multiYear = BRANDS.filter((b) => b.plans.some((p) => p.y2 || p.y3)).length;
+const title = `2027机场推荐｜${BRAND_COUNT}家机场品牌对比、套餐价格与年度选购指南`;
+const description = `2027机场推荐专题，整理${BRAND_COUNT}家机场品牌资料、套餐价格、节点线路、流量规格与客户端支持情况，提供便宜机场、高性价比机场、专线机场及大流量机场选购参考，持续记录年度品牌资料变化。`;
+const schema = [
+  { '@context': 'https://schema.org', '@graph': [websiteNode(), orgNode(), personNode()] },
+  itemList('2027 年度重点推荐品牌（站长提供的编辑推荐顺序，非测试排名）', FEATURED.map((b) => ({ name: b.name, url: `/brands/${b.slug}/` }))),
+];
+---
+<Base title={title} description={description} path="/" schema={schema} sidebar={false}>
+
+  <!-- 01 年度品牌导航 -->
+  <nav class="module" id="brand-nav" aria-label="年度品牌导航" style="padding:16px 20px">
+    <ul class="chips" style="gap:8px">
+      {BRANDS_BY_ORDER.map((b) => <li><a class="chip" href={`/brands/${b.slug}/`} style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px"><img src={logoOf(b)} alt="" aria-hidden="true" width="20" height="20" style="border-radius:6px" loading="lazy" />{b.name}</a></li>)}
+    </ul>
+  </nav>
+
+  <!-- 02 Hero -->
+  <section class="hero" id="intro">
+    <span class="eyebrow">Annual Buyer Intelligence · 2027</span>
+    <h1>2027机场推荐：年度机场品牌对比与选购指南</h1>
+    <p class="sub">2027年度机场推荐与品牌排行榜｜聚焦高性价比机场、专线线路、大流量套餐及长期网络服务选购</p>
+    <p class="hero-intro">本站把 {BRAND_COUNT} 家机场品牌的套餐价格、线路、节点地区、流量与售后条件放在同一口径下整理，资料基线为 {cnDate(SITE.dataSnapshot)}。重点推荐按编辑推荐顺序排列，不是测速排名；价格、流量等客观排序可在下方目录中自行切换。</p>
+    <div class="actions">
+      <a class="btn primary" href="#directory">浏览全部 {BRAND_COUNT} 家品牌</a>
+      <a class="btn" href="#calculator">用预算计算器筛套餐</a>
+      <a class="btn" href="/buyers/">按需求进入选购中心</a>
+    </div>
+    <div class="facts">
+      <span><b>{BRAND_COUNT}</b>家品牌档案</span><span><b>{planCount}</b>档周期套餐</span><span><b>{yen(minM)}</b>最低入门月付</span><span><b>{cnDate(SITE.dataSnapshot)}</b>资料基线</span>
+    </div>
+  </section>
+
+  <section class="module soft" id="about-2027">
+    <h2><span class="no">2027 · 编辑说明</span>2027机场推荐：先按需求筛选，再看品牌</h2>
+    <p>机场推荐2027 一类的清单，常见问题是只给名次、不给条件。本站的 2027机场推荐反过来做：先把选购时真正要比较的九件事拆开，再把 {BRAND_COUNT} 家品牌放进同一套口径。首页重点推荐与 <a href="/ranking/">2027机场排行榜</a> 使用站长提供的编辑推荐顺序，属于商业推荐顺序，不是测速排名；价格、流量、每 GB 成本等客观排序，在 <a href="#directory">品牌目录</a> 中由读者自己切换。</p>
+    <div class="grid g3 topics">
+      <div class="tile"><h3>最低套餐价格</h3><p>常规入门月付最低的是 <a href={`/brands/${cheapestRegular.slug}/`}>{cheapestRegular.name}</a> 的 {yen(entryPlan(cheapestRegular).m)}（{entryPlan(cheapestRegular).gb} GB），限时价、首月价不算常规价格。清单见 <a href="/buyers/#cheap">2027便宜机场</a>。</p></div>
+      <div class="tile"><h3>套餐性价比</h3><p>每 GB 成本 = 月付 ÷ 每月流量。中高档位的单价往往更低，但用不完的流量不结转，按实际用量选档才划算。见 <a href="/value/">2027高性价比机场</a>。</p></div>
+      <div class="tile"><h3>网络线路</h3><p>{iepl.length} 家宣称 IEPL、{iplc.length} 家宣称 IPLC，都是品牌说明，读者无法在客户端直接核验，同一品牌不同档位也可能线路不同。见 <a href="/buyers/#iepl">2027专线机场</a>。</p></div>
+      <div class="tile"><h3>节点地区</h3><p>{regionStat[0].brands} 家登记了香港节点、{regionStat[4].brands} 家登记了美国节点，另有 {noRegionDetail} 家未给出分地区数量。需要冷门地区时先看档案里的地区表。见 <a href="/nodes/">节点地区</a>。</p></div>
+      <div class="tile"><h3>流量规格</h3><p>{big.length} 家最高档每月达到 1000 GB 以上。大流量不等于大带宽，部分品牌写明所有设备共享同一份流量。见 <a href="/buyers/#bigtraffic">2027大流量机场</a>。</p></div>
+      <div class="tile"><h3>客户端兼容性</h3><p>{BRANDS.filter(clashOK).length} 家写明可用 Clash 等第三方客户端，{BRANDS.filter((b) => platformsOf(b).includes('Linux')).length} 家列出了 Linux 客户端；订阅链接的获取方式各家不同，购买前先看档案。见 <a href="/clients/">客户端兼容</a>。</p></div>
+      <div class="tile"><h3>多年持有成本</h3><p>{multiYear} 家提供两年付或三年付。年付折合月价 = 年付 ÷ 12，只是比较口径，实际要一次付清；预付越久，提前停用的损失越大。见 <a href="/guides/2027-multi-year-cost/">多年持有成本</a>。</p></div>
+      <div class="tile"><h3>服务与售后</h3><p>{noRefund} 家写明不支持退款，{noRefundInfo} 家资料未写退款条件，{noTrial} 家不提供试用。付款前先看条款原文。见 <a href="/risk/">购买风险</a>。</p></div>
+      <div class="tile"><h3>稳定性怎么判断</h3><p>做 2027稳定机场选购时，目前能参考的只有品牌方或站长提供的单次截图；作者本人的测试尚未开始，全部品牌暂无测试评分。见 <a href="/speedtest/">测速档案</a>。</p></div>
+    </div>
+    <h3 class="share-h">2027 年度编辑分享：12 家重点品牌各看什么</h3>
+    <p>下面 12 家按编辑推荐顺序排列（站长提供的商业推荐顺序，不是测速排名），每家注明适合的需求。价格与条件均来自 {cnDate(SITE.dataSnapshot)} 版资料库（品牌方提供），不是 2027 年的测试结果；完整套餐表和限制见各自档案。</p>
+    <ol class="share">
+      <li><a href={L('lingdongyun')}><b>{F.lingdongyun.name}</b></a> <span class="need">新手与专线入门</span>：入门 <b>{ent('lingdongyun')}</b>（{entGB('lingdongyun')} GB），周期套餐登记为 IEPL 专线、全节点 1x、不限设备，订阅链接需联系客服获取。</li>
+      <li><a href={L('twilight')}><b>{F.twilight.name}</b></a> <span class="need">大流量阶梯</span>：入门 <b>{ent('twilight')}</b>（{entGB('twilight')} GB），四档一路延伸到每月 {maxGB(F.twilight)} GB，客服只登记了工单。</li>
+      <li><a href={L('breezenet')}><b>{F.breezenet.name}</b></a> <span class="need">看重每 GB 单价</span>：入门 <b>{ent('breezenet')}</b>（{entGB('breezenet')} GB），入门档流量在 12 家中给得较多，所有设备共享一份流量，资料写明不支持退款。</li>
+      <li><a href={L('flycat')}><b>{F.flycat.name}</b></a> <span class="need">学生与轻度用量</span>：{yp('flycat').name} <b>¥{yp('flycat').price}/年</b>（每月 {yp('flycat').gb} GB，一次付 12 个月，折合 ¥{yp('flycat').perMonth.toFixed(2)}/月），常规套餐入门 <b>{ent('flycat')}</b>（{entGB('flycat')} GB），地区资料还登记了韩国节点。</li>
+      <li><a href={L('dalaoyun')}><b>{F.dalaoyun.name}</b></a> <span class="need">预算先行</span>：入门 <b>{ent('dalaoyun')}</b>（{entGB('dalaoyun')} GB），周期套餐全节点 1x、不限设备，但只收支付宝、没有半年付。</li>
+      <li><a href={L('flyv')}><b>{F.flyv.name}</b></a> <span class="need">官方客户端</span>：入门 <b>{ent('flyv')}</b>（{entGB('flyv')} GB），官方客户端内置分流规则，线路按地区分别登记。</li>
+      <li><a href={L('wavenet')}><b>{F.wavenet.name}</b></a> <span class="need">多设备与小团队</span>：入门 <b>{ent('wavenet')}</b>（{entGB('wavenet')} GB），顶档每月 {maxGB(F.wavenet)} GB，线路登记为 IEPL，适合小团队共用。</li>
+      <li><a href={L('invisible')}><b>{F.invisible.name}</b></a> <span class="need">售后条款与 Linux</span>：入门 <b>{ent('invisible')}</b>（{entGB('invisible')} GB），资料写明支持不满意退款（以条款为准），客户端覆盖 Linux；注意它的不限时流量包限制设备数。</li>
+      <li><a href={L('laddercloud')}><b>{F.laddercloud.name}</b></a> <span class="need">线路分层</span>：入门 <b>{ent('laddercloud')}</b>（{entGB('laddercloud')} GB）的初阶属于基础中转，高阶起才是 IEPL 专线，另有 {yp('laddercloud').name} <b>¥{yp('laddercloud').price}/年</b>。</li>
+      <li><a href={L('wuyou')}><b>{F.wuyou.name}</b></a> <span class="need">小用量与多协议</span>：入门 <b>{ent('wuyou')}</b>（{entGB('wuyou')} GB），用量更小可选 {yp('wuyou').name} <b>¥{yp('wuyou').price}/年</b>（每月 {yp('wuyou').gb} GB），协议同时登记 VLESS、Trojan 与 Hysteria2。</li>
+      <li><a href={L('firefly')}><b>{F.firefly.name}</b></a> <span class="need">流媒体</span>：入门 <b>{ent('firefly')}</b>（{entGB('firefly')} GB），品牌方 2026-07 检测中 Netflix、Disney+ 通过率较高，但香港节点的 OpenAI 检测未通过。</li>
+      <li><a href={L('quanqiuyun')}><b>{F.quanqiuyun.name}</b></a> <span class="need">季付与年付折扣</span>：入门 <b>{ent('quanqiuyun')}</b>（{entGB('quanqiuyun')} GB），季付起就有折扣，年付 <b>¥{minYearly(F.quanqiuyun)!.price}</b> 折合 ¥{(minYearly(F.quanqiuyun)!.price / 12).toFixed(2)}/月。</li>
+    </ol>
+    <p>想系统地走一遍选购流程，可以看 <a href="/guides/2027-jichang-tuijian/">年度机场选购指南</a>（预算 → 流量 → 线路 → 客户端 → 售后）与按场景对照的 <a href="/best/2027-good-jichang/">2027好用的机场</a>；横向比较则用 <a href="/brands/">机场品牌对比</a> 和 <a href="/pricing/">机场套餐价格</a> 总表。全部档案以 2026-12-09 资料库为基础，2027 年实际发生的价格调整、套餐增减与测试记录会逐条追加到 <a href="/annual/">年度档案</a>，不补写没有发生的历史。由编辑 <a href="/author/kelvin/" rel="author">Kelvin（凯文）</a> 维护。</p>
+  </section>
+
+  <!-- 03 资料统计中心 -->
+  <section class="module" id="stats">
+    <h2><span class="no">03</span>真实品牌资料统计中心<a class="more" href="/sources/">资料来源 »</a></h2>
+    <p class="lead">以下数字全部由资料库字段直接统计，品牌宣称的节点数与线路类型未经本站核验。</p>
+    <div class="grid g4">
+      <div class="tile"><span class="stat">{BRAND_COUNT}</span><span class="statlabel">品牌完整档案（资料库共 34 家）</span></div>
+      <div class="tile"><span class="stat">{planCount}<small> 档</small></span><span class="statlabel">周期套餐，另有 {packCount} 个年付小包 / 流量包 / 定制方案</span></div>
+      <div class="tile"><span class="stat">{totalNodes}<small> 个</small></span><span class="statlabel">品牌登记节点合计（部分为“50+”类约数）</span></div>
+      <div class="tile"><span class="stat">{testCount}<small> 份</small></span><span class="statlabel">测速与检测资料（{LATENCY_IMAGES.length} 张延迟截图），均为品牌方或站长提供</span></div>
+      <div class="tile"><span class="stat">{iepl.length}<small> 家</small></span><span class="statlabel">宣称使用 IEPL 线路</span></div>
+      <div class="tile"><span class="stat">{iplc.length}<small> 家</small></span><span class="statlabel">宣称使用 IPLC 线路</span></div>
+      <div class="tile"><span class="stat">{BRANDS.filter(clashOK).length}<small> 家</small></span><span class="statlabel">写明支持 Clash 等第三方客户端</span></div>
+      <div class="tile"><span class="stat">{LATENCY_IMAGES.length}<small> 家</small></span><span class="statlabel">有真实延迟测速截图（平均延迟 {Math.min(...LATENCY_IMAGES.map((x) => x.img.avg))}–{Math.max(...LATENCY_IMAGES.map((x) => x.img.avg))} ms）。截图时段不同，按原图数据展示，不换算成跨品牌分数。见 <a href="#speedtest">测速截图</a></span></div>
+    </div>
+  </section>
+
+  <!-- 04 快速选购中心 -->
+  <section class="module" id="quick">
+    <h2><span class="no">04</span>机场快速选购中心<a class="more" href="/buyers/">进入选购决策中心 »</a></h2>
+    <p class="lead">先确定自己属于哪种需求，再看对应的筛选标准与品牌结果。</p>
+    <div class="grid g3">
+      <a class="tile" href="/buyers/#cheap"><h3>预算优先</h3><p>按最低常规月付排序，限时价不计入。</p></a>
+      <a class="tile" href="/buyers/#value"><h3>每 GB 成本优先</h3><p>按月付价 ÷ 每月流量计算，比较同样花钱能换多少流量。</p></a>
+      <a class="tile" href="/buyers/#bigtraffic"><h3>每月 1 TB 以上</h3><p>最高档月流量 ≥ 1000 GB 的品牌与价格。</p></a>
+      <a class="tile" href="/buyers/#iepl"><h3>想要专线线路</h3><p>按品牌宣称的 IEPL / IPLC 分组，并说明无法由用户直接核验。</p></a>
+      <a class="tile" href="/buyers/#yearly"><h3>月付先试还是年付</h3><p>对比年付折合月价与月付价，算出年付省下多少。</p></a>
+      <a class="tile" href="/buyers/#clients"><h3>需要第三方客户端</h3><p>哪些品牌写明支持 Clash 等工具、订阅链接怎么拿。</p></a>
+    </div>
+  </section>
+
+  <!-- 05 年度重点推荐品牌 -->
+  <section class="module" id="featured">
+    <h2><span class="no">05</span>2027 年度重点推荐品牌<a class="more" href="/ranking/">推荐顺序说明 »</a></h2>
+    <p class="lead">下列 12 家按站长提供的编辑推荐顺序排列，这是商业推荐顺序，不是测速排名，也不是评分结果。推荐理由只依据各自的价格、流量、线路与政策资料撰写。</p>
+    <p class="disclosure"><strong>推广说明：</strong>推荐顺序由站长提供，属于商业推荐顺序，不是测试排名；卡片上的“资料综合分”按资料库字段计算，也不是测速或稳定性评分。“访问品牌”按钮为推广链接，读者通过链接注册或购买时本站可能获得佣金，不影响购买价格。详见 <a href="/affiliate-disclosure/">推广与利益披露</a>。</p>
+    <div class="cardgrid">{FEATURED.map((b, i) => <BrandCard b={b} rank={i + 1} />)}</div>
+  </section>
+
+  <!-- 06 全部品牌目录 -->
+  <section class="module" id="brands">
+    <h2><span class="no">06</span>全部 {BRAND_COUNT} 家机场品牌目录<a class="more" href="/brands/">品牌大全页 »</a></h2>
+    <p class="lead">支持按品牌名搜索，按月付、年付、每 GB 成本或最高流量排序，并按线路、流量、客户端和节点地区筛选。所有卡片都直接链接到完整档案。</p>
+    <BrandDirectory id="directory" />
+  </section>
+
+  <!-- 07 套餐价格筛选中心 -->
+  <section class="module" id="price-filter">
+    <h2><span class="no">07</span>机场套餐价格筛选中心<a class="more" href="/pricing/">完整价格表 »</a></h2>
+    <p class="lead">每家品牌的入门档与最低年付档对照。年付折合月价 = 年付总价 ÷ 12，只用于比较，不等于实际月付价格。</p>
+    <div class="tw"><table>
+      <thead><tr><th>品牌</th><th>入门套餐</th><th class="r">月付</th><th class="r">每月流量</th><th class="r">每 GB</th><th class="r">最低年付</th><th class="r">年付折合月价</th></tr></thead>
+      <tbody>{BRANDS_BY_ORDER.map((b) => { const e = entryPlan(b); const y = minYearly(b); return (
+        <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{e.name}</td><td class="r">{yen(e.m)}</td><td class="r">{e.gb} GB</td><td class="r">¥{entryPerGB(b).toFixed(3)}</td><td class="r">{y ? `${yen(y.price)}（${y.plan.name}）` : '—'}</td><td class="r">{y ? `¥${(y.price / 12).toFixed(2)}` : '—'}</td></tr>
+      ); })}</tbody>
+    </table></div>
+  </section>
+
+  <div class="grid g2">
+    <!-- 08 便宜机场 -->
+    <section class="module" id="cheap">
+      <h2><span class="no">08</span>2027 便宜机场推荐<a class="more" href="/cheap/">专题 »</a></h2>
+      <p class="lead">按最低常规月付排序；限时、学生价单独说明，不计入排序。</p>
+      <ol class="postlist">{cheap.map((b) => <li><a href={`/brands/${b.slug}/`}><b>{b.name}</b></a>{b.selfOwned && <SelfNote />} · 月付 {yen(entryPlan(b).m)} / {entryPlan(b).gb} GB <span class="muted">（{entryPlan(b).name}）</span></li>)}</ol>
+    </section>
+    <!-- 09 高性价比 -->
+    <section class="module" id="value">
+      <h2><span class="no">09</span>2027 高性价比机场推荐<a class="more" href="/value/">专题 »</a></h2>
+      <p class="lead">按各品牌所有月付套餐中最低的“每 GB 成本”排序，低单价往往出现在大流量档。</p>
+      <ol class="postlist">{value.map(({ b, x }) => <li><a href={`/brands/${b.slug}/`}><b>{b.name}</b></a>{b.selfOwned && <SelfNote />} · ¥{x.v.toFixed(3)}/GB <span class="muted">（{x.plan.name}，{yen(x.plan.m)}/{x.plan.gb} GB）</span></li>)}</ol>
+    </section>
+  </div>
+
+  <!-- 10 专线 -->
+  <section class="module" id="lines">
+    <h2><span class="no">10</span>2027 专线机场资料<a class="more" href="/network/">线路知识 »</a></h2>
+    <p class="lead">按品牌在资料中的线路写法分组。线路类型属于品牌宣称，普通用户无法从客户端直接核验；同一品牌可能不同套餐使用不同线路。</p>
+    <div class="grid g2">
+      <div class="tile"><h3>宣称 IEPL（{iepl.length} 家）</h3><p>{iepl.map((b, i) => <>{i > 0 && '、'}<a href={`/brands/${b.slug}/`}>{b.name}</a></>)}</p></div>
+      <div class="tile"><h3>宣称 IPLC（{iplc.length} 家）</h3><p>{iplc.map((b, i) => <>{i > 0 && '、'}<a href={`/brands/${b.slug}/`}>{b.name}</a></>)}</p></div>
+    </div>
+  </section>
+
+  <!-- 11 大流量 -->
+  <section class="module" id="bigtraffic">
+    <h2><span class="no">11</span>2027 大流量机场推荐</h2>
+    <p class="lead">最高档每月流量 ≥ 1000 GB 的品牌，共 {big.length} 家。大流量档的价格差异较大，建议同时看每 GB 成本与设备共享规则。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>最高档</th><th class="r">每月流量</th><th class="r">月付</th><th class="r">每 GB</th></tr></thead><tbody>
+      {big.map((b) => { const p = [...b.plans].sort((a, z) => z.gb - a.gb)[0]; return <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a>{b.selfOwned && <SelfNote />}</td><td>{p.name}</td><td class="r">{p.gb} GB</td><td class="r">{yen(p.m)}</td><td class="r">{p.m ? `¥${(p.m / p.gb).toFixed(3)}` : '—'}</td></tr>; })}
+    </tbody></table></div>
+  </section>
+
+  <!-- 12 成本计算器 -->
+  <section class="module" id="calculator">
+    <h2><span class="no">12</span>机场使用成本计算器</h2>
+    <p class="lead">输入预算、使用月数和每月流量，从 {BRAND_COUNT} 家品牌的真实套餐里算出总价、折合月价与每 GB 成本。</p>
+    <BudgetCalculator />
+  </section>
+
+  <!-- 13 节点地区 -->
+  <section class="module" id="regions">
+    <h2><span class="no">13</span>节点地区及线路覆盖资料<a class="more" href="/nodes/">节点专题 »</a></h2>
+    <p class="lead">按品牌登记的地区节点数统计。{noRegionDetail} 家品牌只给出总数或地区名、没有分地区数量，未计入下表。</p>
+    <div class="grid g4" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+      {regionStat.map((s) => <div class="tile"><span class="stat">{s.nodes}</span><span class="statlabel">{s.r}节点 · {s.brands} 家品牌登记</span></div>)}
+    </div>
+  </section>
+
+  <!-- 14 客户端兼容性矩阵 -->
+  <section class="module" id="clients">
+    <h2><span class="no">14</span>客户端兼容性矩阵<a class="more" href="/clients/">客户端知识 »</a></h2>
+    <p class="lead">“●”表示资料写明支持，“—”表示资料未写明（不等于不支持）。第三方客户端多数需要联系客服获取订阅链接（{subByCS} 家写明）。</p>
+    <div class="tw"><table>
+      <thead><tr><th>品牌</th><th>Windows</th><th>macOS</th><th>iOS</th><th>Android</th><th>Linux</th><th>第三方（Clash 等）</th></tr></thead>
+      <tbody>{BRANDS_BY_ORDER.map((b) => { const p = platformsOf(b); return <tr><td><a href={`/brands/${b.slug}/`}>{b.name}</a></td>{['Windows', 'macOS', 'iOS', 'Android', 'Linux'].map((x) => <td>{p.includes(x) ? '●' : '—'}</td>)}<td>{clashOK(b) ? '●' : '—'}</td></tr>; })}</tbody>
+    </table></div>
+  </section>
+
+  <!-- 15 测速研究档案 -->
+  <section class="module" id="speedtest">
+    <h2><span class="no">15</span>网络测速研究档案<a class="more" href="/speedtest/">全部测速资料 »</a></h2>
+    <p class="lead">{LATENCY_IMAGES.length} 张延迟截图分别覆盖一天中的不同时段，由站长提供；图中“实测”是原图措辞，本站未复核测试过程。不同时段的截图不能横向比较。</p>
+    <div class="tw"><table><thead><tr><th>品牌</th><th>时段（北京时间）</th><th>日期</th><th class="r">节点</th><th class="r">超时</th><th class="r">平均延迟</th></tr></thead><tbody>
+      {[...LATENCY_IMAGES].sort((a, z) => a.img.window.localeCompare(z.img.window)).map(({ brand, img }) => <tr><td><a href={`/brands/${brand.slug}/`}>{brand.name}</a>{brand.selfOwned && <SelfNote />}</td><td>{img.window}</td><td>{img.date}</td><td class="r">{img.nodes}</td><td class="r">{img.timeout}</td><td class="r">{img.avg} ms</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <!-- 16 年度价格变化档案 -->
+  <section class="module" id="annual">
+    <h2><span class="no">16</span>2027 年度价格变化档案<a class="more" href="/annual/">年度档案 »</a></h2>
+    <p class="lead">{cnDate(FIRST_LISTED)} 的资料作为年度初始基线；之后只记录真实发生的变化，没有记录的月份不生成页面。</p>
+    <ul class="history">
+      {changes.map(({ b, h }) => <li><time datetime={h.date}>{h.date}</time><a href={`/brands/${b.slug}/`}>{b.name}</a>：{h.note}</li>)}
+      <li><time datetime={FIRST_LISTED}>{FIRST_LISTED}</time>{BRAND_COUNT} 家品牌建立基线档案（{planCount} 档周期套餐、{packCount} 个附加方案）。</li>
+    </ul>
+  </section>
+
+  <!-- 17 购买风险 -->
+  <section class="module" id="risk">
+    <h2><span class="no">17</span>机场购买风险与注意事项<a class="more" href="/risk/">风险观察 »</a></h2>
+    <div class="grid g3">
+      <div class="tile"><h3>{noTrial} 家写明无免费试用</h3><p>先买月付或最低档确认线路，再考虑长周期。</p></div>
+      <div class="tile"><h3>{noRefundInfo} 家没有写明退款规则</h3><p>付款前向客服确认退款条件与去向，并截图留存；另有 {noRefund} 家写明不支持退款。</p></div>
+      <div class="tile"><h3>优惠码多为一次性</h3><p>折扣通常只作用于首单，续费按原价，预算要按原价算。</p></div>
+      <div class="tile"><h3>订阅链接等同账号凭证</h3><p>不要分享或购买他处转售的订阅，泄露后应立即重置。</p></div>
+      <div class="tile"><h3>线路与解锁都是宣称</h3><p>IEPL / IPLC、流媒体与 AI 可用性均为品牌说明，以实际使用为准。</p></div>
+      <div class="tile"><h3>长周期一次付款金额高</h3><p>两年、三年付折扣大，但预付风险也最大，适合确认满意之后。</p></div>
+    </div>
+  </section>
+
+  <!-- 18 原创文章研究中心 -->
+  <section class="module" id="articles">
+    <h2><span class="no">18</span>年度原创文章研究中心<a class="more" href="/guides/">全部文章 »</a></h2>
+    <div class="grid g3">{posts.slice(0, 9).map((p) => <a class="tile" href={postUrl(p)}><h3>{p.data.title}</h3><p>{p.data.summary.length > 60 ? p.data.summary.slice(0, 60) + '…' : p.data.summary}</p></a>)}</div>
+  </section>
+
+  <!-- 19 FAQ -->
+  <section class="module" id="faq">
+    <h2><span class="no">19</span>机场 FAQ 知识库<a class="more" href="/faq/">全部 {faq.length} 个问题 »</a></h2>
+    {homeFaq.map((f) => <details class="qa"><summary>{f.q}</summary><p>{f.a}</p></details>)}
+  </section>
+
+  <!-- 20 年度编辑与资料更新说明 -->
+  <section class="module soft" id="editor">
+    <h2><span class="no">20</span>年度编辑与资料更新说明</h2>
+    <div class="grid g2">
+      <div>
+        <p><strong>编辑：</strong><a href="/author/kelvin/" rel="author">Kelvin（凯文）</a>，机场网络编辑爱好者。资料按“品牌方提供 / 站长提供 / 编辑核对 / 实际测试”标注状态，AI 只协助起草，内容由 Kelvin 审阅定稿。</p>
+        <p class="muted">商业关系：本站品牌链接含推广参数，读者购买时本站可能获得佣金，但是不影响购买的价格。<a href="/author/kelvin/#disclosure">查看披露说明</a></p>
+      </div>
+      <div>
+        <p><strong>更新方式：</strong>价格、套餐、节点和政策变化写入品牌档案的“年度资料记录”和 <a href="/updates/">更新记录</a>；发现错误可通过 <a href="/corrections/">内容纠错</a> 反馈。评分规则见 <a href="/methodology/">评估方法</a>。</p>
+        <p class="muted">最近一次实质更新：{cnDate(SITE.lastUpdated)}。</p>
+      </div>
+    </div>
+  </section>
+</Base>
